@@ -60,7 +60,7 @@ describe('Elevate API (e2e)', () => {
     jwtService = app.get(JwtService);
 
     await db.runQuery(
-      'TRUNCATE roadmap_lesson, course_roadmap, lessons, roadmaps, courses, users CASCADE',
+      'TRUNCATE lesson_progress, ai_generations, job_target_skills, job_targets, learner_skills, learner_profiles, roadmap_lesson, course_roadmap, lessons, roadmaps, courses, users CASCADE',
     );
     userA = await createUser('usera@example.com');
     userB = await createUser('userb@example.com');
@@ -192,6 +192,88 @@ describe('Elevate API (e2e)', () => {
       .get(`/api/lesson/${lessonBody.id}`)
       .set('Authorization', `Bearer ${userA.token}`)
       .expect(404);
+  });
+
+  it('lists canonical skills for the current user', async () => {
+    const response = await request(httpServer())
+      .get('/api/skills')
+      .set('Authorization', `Bearer ${userA.token}`)
+      .expect(200);
+    const skills = response.body as Array<{ slug: string }>;
+    expect(skills.map((skill) => skill.slug)).toEqual(
+      expect.arrayContaining(['typescript', 'nestjs', 'postgresql']),
+    );
+  });
+
+  it('keeps learner profile and skills owner-scoped', async () => {
+    await request(httpServer())
+      .put('/api/learner/profile')
+      .set('Authorization', `Bearer ${userA.token}`)
+      .send({
+        headline: 'Backend learner',
+        targetRole: 'AI Product Engineer',
+        weeklyHours: 8,
+      })
+      .expect(200);
+
+    await request(httpServer())
+      .put('/api/learner/profile')
+      .set('Authorization', `Bearer ${userB.token}`)
+      .send({
+        headline: 'Other learner',
+        targetRole: 'FDE',
+        weeklyHours: 4,
+      })
+      .expect(200);
+
+    const profileA = await request(httpServer())
+      .get('/api/learner/profile')
+      .set('Authorization', `Bearer ${userA.token}`)
+      .expect(200);
+    const profileB = await request(httpServer())
+      .get('/api/learner/profile')
+      .set('Authorization', `Bearer ${userB.token}`)
+      .expect(200);
+
+    expect((profileA.body as { headline: string }).headline).toBe(
+      'Backend learner',
+    );
+    expect((profileB.body as { headline: string }).headline).toBe(
+      'Other learner',
+    );
+
+    const catalog = await request(httpServer())
+      .get('/api/skills')
+      .set('Authorization', `Bearer ${userA.token}`)
+      .expect(200);
+    const skillId = (catalog.body as Array<{ id: string; slug: string }>).find(
+      (skill) => skill.slug === 'typescript',
+    )?.id;
+    expect(skillId).toBeDefined();
+
+    await request(httpServer())
+      .put('/api/learner/skills')
+      .set('Authorization', `Bearer ${userA.token}`)
+      .send({
+        skills: [{ skillId, proficiency: 'have' }],
+      })
+      .expect(200);
+
+    const skillsA = await request(httpServer())
+      .get('/api/learner/skills')
+      .set('Authorization', `Bearer ${userA.token}`)
+      .expect(200);
+    const skillsB = await request(httpServer())
+      .get('/api/learner/skills')
+      .set('Authorization', `Bearer ${userB.token}`)
+      .expect(200);
+
+    expect(skillsA.body).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ slug: 'typescript', proficiency: 'have' }),
+      ]),
+    );
+    expect(skillsB.body).toEqual([]);
   });
 
   it('returns 400 for invalid DTOs', async () => {

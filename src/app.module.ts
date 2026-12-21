@@ -8,6 +8,7 @@ import { CourseModule } from './app/course/course.module';
 import { RoadmapModule } from './app/roadmap/roadmap.module';
 import { LessonModule } from './app/lesson/lesson.module';
 import { HealthModule } from './app/health/health.module';
+import { LearnerModule } from './app/learner/learner.module';
 import jwtConfig from './config/jwt.config';
 import googleOauthConfig from './config/google-oauth.config';
 import refreshJwtConfig from './config/refresh-jwt.config';
@@ -44,6 +45,7 @@ loadEnv();
     RoadmapModule,
     LessonModule,
     HealthModule,
+    LearnerModule,
   ],
 })
 export class AppModule {}

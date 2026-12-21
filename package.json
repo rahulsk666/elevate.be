@@ -21,7 +21,7 @@
     "test:watch": "node --experimental-vm-modules ./node_modules/jest/bin/jest.js --watch --watchman=false",
     "test:cov": "node --experimental-vm-modules ./node_modules/jest/bin/jest.js --coverage --watchman=false",
     "test:debug": "node --experimental-vm-modules --inspect-brk -r tsconfig-paths/register -r ts-node/register node_modules/.bin/jest --runInBand --watchman=false",
-    "test:e2e": "node --experimental-vm-modules ./node_modules/jest/bin/jest.js --config ./test/jest-e2e.json --watchman=false",
+    "test:e2e": "node --experimental-vm-modules ./node_modules/jest/bin/jest.js --config ./test/jest-e2e.json --runInBand --watchman=false",
     "migrate:make": "npx knex migrate:make --knexfile knexfile.ts",
     "migrate:latest": "npx knex migrate:latest --knexfile knexfile.ts",
     "migrate:latest:test": "NODE_ENV=test npx knex migrate:latest --knexfile knexfile.ts",
