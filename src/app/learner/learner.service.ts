@@ -4,6 +4,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { DatabaseService } from 'src/database/database.service';
+import { CreateSkillDto } from './dto/create-skill.dto';
 import { UpsertLearnerProfileDto } from './dto/upsert-learner-profile.dto';
 import { UpsertLearnerSkillsDto } from './dto/upsert-learner-skills.dto';
 import { LearnerProfile } from './entities/learner-profile.entity';
@@ -22,6 +23,39 @@ export class LearnerService {
       `,
     );
     return result.rows;
+  }
+
+  async createSkill(dto: CreateSkillDto): Promise<Skill> {
+    const name = dto.name.trim().replace(/\s+/g, ' ');
+    const slug = this.toSkillSlug(name);
+    if (!name || !slug) {
+      throw new BadRequestException('Skill name is required');
+    }
+
+    const existing = await this.db.runQuery<Skill>(
+      `
+        SELECT id, slug, name, category
+        FROM skills
+        WHERE slug = $1 OR LOWER(name) = LOWER($2)
+        LIMIT 1
+      `,
+      [slug, name],
+    );
+    if (existing.rows[0]) {
+      return existing.rows[0];
+    }
+
+    const category = dto.category?.trim() || null;
+    const inserted = await this.db.runQuery<Skill>(
+      `
+        INSERT INTO skills (slug, name, category)
+        VALUES ($1, $2, $3)
+        ON CONFLICT (slug) DO UPDATE SET updated_at = skills.updated_at
+        RETURNING id, slug, name, category
+      `,
+      [slug, name, category],
+    );
+    return inserted.rows[0];
   }
 
   async getProfile(userId: string): Promise<LearnerProfile> {
@@ -163,5 +197,12 @@ export class LearnerService {
         [userId, skillId],
       );
     }
+  }
+
+  private toSkillSlug(name: string): string {
+    return name
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-+|-+$/g, '');
   }
 }

@@ -63,9 +63,9 @@ export class CareerController {
     },
   })
   @ApiOperation({
-    summary: 'Parse a PDF resume and map skills onto the catalog',
+    summary: 'Parse a PDF resume, extract a bio, and map skills onto the catalog',
     description:
-      'Extracts text from a PDF, maps skills onto the catalog, writes matching learner skills as have, and optionally recomputes a job-target gap report.',
+      'Extracts text from a PDF, writes a bio when the profile bio is empty, maps skills onto the catalog, writes matching learner skills as have, and optionally recomputes a job-target gap report.',
   })
   parseResume(
     @User('id') userId: string,

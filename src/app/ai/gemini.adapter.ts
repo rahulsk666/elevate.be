@@ -45,29 +45,36 @@ export class GeminiAdapter implements LlmProvider {
     }
 
     const url = `https://generativelanguage.googleapis.com/v1beta/models/${this.config.model}:generateContent`;
-    const response = await firstValueFrom(
-      this.http.post<GeminiResponse>(
-        url,
-        {
-          contents: [{ parts: [{ text: prompt }] }],
-          generationConfig: { responseMimeType: 'application/json' },
-        },
-        {
-          headers: {
-            'Content-Type': 'application/json',
-            'x-goog-api-key': this.config.apiKey,
+    try {
+      const response = await firstValueFrom(
+        this.http.post<GeminiResponse>(
+          url,
+          {
+            contents: [{ parts: [{ text: prompt }] }],
+            generationConfig: { responseMimeType: 'application/json' },
           },
-        },
-      ),
-    );
-
-    const text = response.data.candidates?.[0]?.content?.parts?.[0]?.text;
-    if (!text) {
-      throw new ServiceUnavailableException(
-        'Gemini returned an empty response',
+          {
+            headers: {
+              'Content-Type': 'application/json',
+              'x-goog-api-key': this.config.apiKey,
+            },
+          },
+        ),
       );
+
+      const text = response.data.candidates?.[0]?.content?.parts?.[0]?.text;
+      if (!text) {
+        throw new ServiceUnavailableException(
+          'Gemini returned an empty response',
+        );
+      }
+      return text;
+    } catch (error) {
+      if (error instanceof ServiceUnavailableException) {
+        throw error;
+      }
+      throw new ServiceUnavailableException('Gemini request failed');
     }
-    return text;
   }
 
   async embed(text: string): Promise<number[]> {
@@ -76,28 +83,35 @@ export class GeminiAdapter implements LlmProvider {
     }
 
     const url = `https://generativelanguage.googleapis.com/v1beta/models/${this.config.embeddingModel}:embedContent`;
-    const response = await firstValueFrom(
-      this.http.post<GeminiEmbedResponse>(
-        url,
-        {
-          content: { parts: [{ text }] },
-          outputDimensionality: EMBEDDING_DIMENSIONS,
-        },
-        {
-          headers: {
-            'Content-Type': 'application/json',
-            'x-goog-api-key': this.config.apiKey,
+    try {
+      const response = await firstValueFrom(
+        this.http.post<GeminiEmbedResponse>(
+          url,
+          {
+            content: { parts: [{ text }] },
+            outputDimensionality: EMBEDDING_DIMENSIONS,
           },
-        },
-      ),
-    );
-
-    const values = response.data.embedding?.values;
-    if (!values || values.length !== EMBEDDING_DIMENSIONS) {
-      throw new ServiceUnavailableException(
-        'Gemini returned an invalid embedding',
+          {
+            headers: {
+              'Content-Type': 'application/json',
+              'x-goog-api-key': this.config.apiKey,
+            },
+          },
+        ),
       );
+
+      const values = response.data.embedding?.values;
+      if (!values || values.length !== EMBEDDING_DIMENSIONS) {
+        throw new ServiceUnavailableException(
+          'Gemini returned an invalid embedding',
+        );
+      }
+      return normalize(values);
+    } catch (error) {
+      if (error instanceof ServiceUnavailableException) {
+        throw error;
+      }
+      throw new ServiceUnavailableException('Gemini request failed');
     }
-    return normalize(values);
   }
 }
