@@ -6,6 +6,7 @@ import { CourseModule } from 'src/app/course/course.module';
 import { LearnerModule } from 'src/app/learner/learner.module';
 import { LessonModule } from 'src/app/lesson/lesson.module';
 import { RoadmapModule } from 'src/app/roadmap/roadmap.module';
+import { SearchModule } from 'src/app/search/search.module';
 import geminiConfig from 'src/config/gemini.config';
 import { DatabaseModule } from 'src/database/database.module';
 import { PlannerController } from './planner.controller';
@@ -21,6 +22,7 @@ import { PlannerService } from './planner.service';
     CourseModule,
     RoadmapModule,
     LessonModule,
+    SearchModule,
     ConfigModule.forFeature(geminiConfig),
   ],
   controllers: [PlannerController],

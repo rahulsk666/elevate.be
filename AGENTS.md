@@ -53,22 +53,23 @@ Production is not set up. There is no live frontend or API host yet.
 | 2 Docker / CI | Done | Local Supabase, Dockerfile, GitHub Actions |
 | 3 Product schema | Done | Learner/skill/job/generation/progress tables. Commit `8e68dd6` |
 | 4 Planner MVP | Done | Generate/confirm APIs. Commit `500de5d` |
-| 5 Suggestions and career | Done | Library suggestions, JD gap report, planner jobTargetId |
-| 6 Search / RAG | Not started | After planner confirm works |
+| 5 Suggestions and career | Done | Library suggestions, JD gap report, planner jobTargetId. Commit `fa27a1e` |
+| 6 Search / RAG | Done | Full-text search, pgvector chunks, hybrid search, cited tutor |
 
-## Current Phase 5 surface
+## Current Phase 6 surface
 
-- `POST /api/suggestions/courses` `{ goal, weeklyHours? }` — library match first, then AI drafts
-- `POST /api/career/targets` `{ title, jdText? }` — save JD, extract canonical skills, return gap report
-- `POST /api/planner/generate` `{ goal?, weeklyHours?, jobTargetId? }`
-- `POST /api/planner/confirm` `{ generationId, draft }`
-- `npm run eval:planner` — JSON validity, hour budget, skill coverage
-- Prompt versions `planner.v1`, `suggestion.v1`, `career.v1`
+- `GET /api/course/search`, `GET /api/roadmap/search`, `GET /api/lesson/search` use owner-scoped Postgres full-text search
+- `document_chunks` stores one Gemini embedding per lesson
+- `POST /api/search` `{ query, limit? }` hybrid FTS + vector search
+- `POST /api/search/reindex` owner-scoped chunk catch-up
+- `POST /api/tutor/ask` `{ question }` cited answers; 422 when no owned sources
+- Prompt version `tutor.v1`
+- Embedding model `gemini-embedding-001` at 768 dimensions
 
 Phase 4/5 draft lessons are `link`, `pdf`, `repo`, or `note`. No YouTube search yet.
 
 ## Next action
 
-Wait for Phase 6 approval. Do not start Phase 6 until asked.
+Phase 6 is committed. Wait for the next requested change.
 
-If the next request is YouTube videos on generated lessons, treat that as a planner change, not Phase 6.
+If the next request is YouTube videos on generated lessons, treat that as a planner change.

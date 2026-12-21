@@ -21,4 +21,5 @@ export const envValidationSchema = Joi.object({
   GITHUB_CLIENT_SECRET: Joi.string().allow('').optional(),
   GEMINI_API_KEY: Joi.string().allow('').optional(),
   GEMINI_MODEL: Joi.string().allow('').optional(),
+  GEMINI_EMBEDDING_MODEL: Joi.string().allow('').optional(),
 }).unknown(true);

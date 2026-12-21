@@ -17,11 +17,16 @@ describe('LessonService', () => {
       Promise.resolve(fn({})),
     ),
   };
+  const indexer = {
+    indexLesson: jest.fn(),
+    removeLesson: jest.fn(),
+  };
 
   const service = new LessonService(
     lessonRepo,
     roadmapLessonRepo as never,
     db as never,
+    indexer as never,
   );
 
   beforeEach(() => {

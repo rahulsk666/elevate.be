@@ -12,6 +12,8 @@ import { LearnerModule } from './app/learner/learner.module';
 import { PlannerModule } from './app/planner/planner.module';
 import { SuggestionsModule } from './app/suggestions/suggestions.module';
 import { CareerModule } from './app/career/career.module';
+import { SearchModule } from './app/search/search.module';
+import { TutorModule } from './app/tutor/tutor.module';
 import jwtConfig from './config/jwt.config';
 import geminiConfig from './config/gemini.config';
 import googleOauthConfig from './config/google-oauth.config';
@@ -54,6 +56,8 @@ loadEnv();
     PlannerModule,
     SuggestionsModule,
     CareerModule,
+    SearchModule,
+    TutorModule,
   ],
 })
 export class AppModule {}

@@ -47,7 +47,7 @@ export function createLessonQuery(lesson: CreateLessonRecord): {
     url,
     description, 
     lesson_type AS "lessonType",
-    created_by,
+    created_by AS "createdBy",
     created_at AS "createdAt",
     updated_at AS "updatedAt"
   `;

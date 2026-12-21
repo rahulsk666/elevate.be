@@ -64,6 +64,7 @@ describe('Phase 3 schema (e2e)', () => {
   it('rolls the copilot schema back without dropping core tables', async () => {
     await db.migrate.latest();
     await db.migrate.down();
+    await db.migrate.down();
 
     for (const tableName of NEW_TABLES) {
       await expect(tableExists(tableName)).resolves.toBe(false);
@@ -75,5 +76,44 @@ describe('Phase 3 schema (e2e)', () => {
 
     await db.migrate.latest();
     await expect(tableExists('skills')).resolves.toBe(true);
+  });
+});
+
+describe('Phase 6 schema (e2e)', () => {
+  let db: Knex;
+
+  beforeAll(() => {
+    db = knex(knexConfig.test);
+  });
+
+  afterAll(async () => {
+    await db.migrate.latest();
+    await db.destroy();
+  });
+
+  async function tableExists(tableName: string): Promise<boolean> {
+    const result = await db.raw<{ rows: Array<{ exists: boolean }> }>(
+      `
+        SELECT EXISTS (
+          SELECT 1
+          FROM information_schema.tables
+          WHERE table_schema = 'public' AND table_name = ?
+        ) AS exists
+      `,
+      [tableName],
+    );
+    return Boolean(result.rows[0]?.exists);
+  }
+
+  it('creates document_chunks and rolls that table back', async () => {
+    await db.migrate.latest();
+    await expect(tableExists('document_chunks')).resolves.toBe(true);
+
+    await db.migrate.down();
+    await expect(tableExists('document_chunks')).resolves.toBe(false);
+    await expect(tableExists('skills')).resolves.toBe(true);
+
+    await db.migrate.latest();
+    await expect(tableExists('document_chunks')).resolves.toBe(true);
   });
 });

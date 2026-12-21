@@ -16,6 +16,7 @@ import {
   ROADMAP_LESSON_REPOSITORY,
   type roadmapLessonRepository,
 } from './repository/roadmap_lesson.interface.repository';
+import { ChunkIndexerService } from 'src/app/search/chunk-indexer.service';
 import { DatabaseService } from 'src/database/database.service';
 
 @Injectable()
@@ -25,6 +26,7 @@ export class LessonService {
     @Inject(ROADMAP_LESSON_REPOSITORY)
     private readonly roadmaplessonRepo: roadmapLessonRepository,
     private readonly db: DatabaseService,
+    private readonly indexer: ChunkIndexerService,
   ) {}
   async create(createLessonDto: CreateLessonDto, userId: string) {
     const { roadmap_id, ...createLessonData } = createLessonDto;
@@ -32,8 +34,8 @@ export class LessonService {
     if (lessonType !== 'note' && !createLessonData.url) {
       throw new BadRequestException('URL is required for this lesson type');
     }
-    return await this.db.runInTransaction(async (client) => {
-      const lesson = await this.lessonRepo.create(
+    const lesson = await this.db.runInTransaction(async (client) => {
+      const created = await this.lessonRepo.create(
         {
           ...createLessonData,
           createdBy: userId,
@@ -41,9 +43,11 @@ export class LessonService {
         },
         client,
       );
-      await this.roadmaplessonRepo.link(roadmap_id, lesson.id, client);
-      return lesson;
+      await this.roadmaplessonRepo.link(roadmap_id, created.id, client);
+      return created;
     });
+    await this.indexer.indexLesson(lesson);
+    return lesson;
   }
 
   async findAll(userId: string) {
@@ -74,7 +78,9 @@ export class LessonService {
     if (lesson.createdBy !== userId) {
       throw new ForbiddenException('You cannot update this lesson');
     }
-    return await this.lessonRepo.update(id, updateLessonDto);
+    const updated = await this.lessonRepo.update(id, updateLessonDto);
+    await this.indexer.indexLesson(updated);
+    return updated;
   }
 
   async delete(id: string, userId: string) {
@@ -92,5 +98,6 @@ export class LessonService {
     if (!deleted) {
       throw new InternalServerErrorException('Failed to delete lesson');
     }
+    await this.indexer.removeLesson(id);
   }
 }

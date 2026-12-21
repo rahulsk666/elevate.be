@@ -21,6 +21,7 @@ import {
   ROADMAP_REPOSITOTY,
   type roadmapRepository,
 } from 'src/app/roadmap/repository/roadmap.interface.repository';
+import { ChunkIndexerService } from 'src/app/search/chunk-indexer.service';
 import { DatabaseService } from 'src/database/database.service';
 
 export type PersistedCourseTree = {
@@ -39,6 +40,7 @@ export class PlannerPersistService {
     @Inject(LESSON_REPOSITORY) private readonly lessonRepo: lessonRepository,
     @Inject(ROADMAP_LESSON_REPOSITORY)
     private readonly roadmapLessonRepo: roadmapLessonRepository,
+    private readonly indexer: ChunkIndexerService,
   ) {}
 
   async courseTitleExists(userId: string, title: string): Promise<boolean> {
@@ -53,47 +55,62 @@ export class PlannerPersistService {
     userId: string,
     draft: PlannerDraft,
   ): Promise<PersistedCourseTree> {
-    return this.db.runInTransaction(async (client: PoolClient) => {
-      const course = await this.courseRepo.create(
-        {
-          title: draft.course.title,
-          subtitle: draft.course.subtitle,
-          description: draft.course.description,
-          createdBy: userId,
-          status: 'draft',
-        },
-        client,
-      );
-
-      for (const roadmapDraft of draft.roadmaps) {
-        const roadmap = await this.roadmapRepo.create(
+    const persisted = await this.db.runInTransaction(
+      async (client: PoolClient) => {
+        const course = await this.courseRepo.create(
           {
-            title: roadmapDraft.title,
-            description: roadmapDraft.description,
+            title: draft.course.title,
+            subtitle: draft.course.subtitle,
+            description: draft.course.description,
             createdBy: userId,
-            roadmapStatus: 'draft',
+            status: 'draft',
           },
           client,
         );
-        await this.courseRoadmapRepo.link(course.id, roadmap.id, client);
+        const lessons: Array<{
+          id: string;
+          createdBy: string;
+          title: string;
+          description?: string | null;
+        }> = [];
 
-        for (const lessonDraft of roadmapDraft.lessons) {
-          const lesson = await this.lessonRepo.create(
+        for (const roadmapDraft of draft.roadmaps) {
+          const roadmap = await this.roadmapRepo.create(
             {
-              title: lessonDraft.title,
-              url: lessonDraft.url,
-              description: lessonDraft.description,
-              lessonType: lessonDraft.lessonType,
+              title: roadmapDraft.title,
+              description: roadmapDraft.description,
               createdBy: userId,
+              roadmapStatus: 'draft',
             },
             client,
           );
-          await this.roadmapLessonRepo.link(roadmap.id, lesson.id, client);
-        }
-      }
+          await this.courseRoadmapRepo.link(course.id, roadmap.id, client);
 
-      return { courseId: course.id, title: course.title };
-    });
+          for (const lessonDraft of roadmapDraft.lessons) {
+            const lesson = await this.lessonRepo.create(
+              {
+                title: lessonDraft.title,
+                url: lessonDraft.url,
+                description: lessonDraft.description,
+                lessonType: lessonDraft.lessonType,
+                createdBy: userId,
+              },
+              client,
+            );
+            await this.roadmapLessonRepo.link(roadmap.id, lesson.id, client);
+            lessons.push(lesson);
+          }
+        }
+
+        return { courseId: course.id, title: course.title, lessons };
+      },
+    );
+
+    for (const lesson of persisted.lessons) {
+      await this.indexer.indexLesson(lesson);
+    }
+
+    return { courseId: persisted.courseId, title: persisted.title };
   }
 
   async findCourseTree(

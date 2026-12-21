@@ -41,11 +41,13 @@ export function selectLessonByTitle(
 } {
   const query = `
   ${lessonSelect}
-    WHERE created_by = $1 AND title ILIKE $2;
+    WHERE created_by = $1
+      AND (
+        $2 = ''
+        OR search_vector @@ plainto_tsquery('english', $2)
+      );
     `;
-
-  const titleString = title ? `%${title}%` : '%%';
-  const values = [userId, titleString];
+  const values = [userId, title.trim()];
   return { query, values };
 }
 

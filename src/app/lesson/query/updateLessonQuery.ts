@@ -44,6 +44,7 @@ export function updateLessonQuery(
       description,
       url,
       lesson_type AS "lessonType",
+      created_by AS "createdBy",
       created_at AS "createdAt",
       updated_at AS "updatedAt"
 `;

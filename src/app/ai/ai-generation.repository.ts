@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { DatabaseService } from 'src/database/database.service';
 
-export type AiGenerationKind = 'planner' | 'career' | 'suggestion';
+export type AiGenerationKind = 'planner' | 'career' | 'suggestion' | 'tutor';
 
 export type AiGenerationRecord = {
   id: string;

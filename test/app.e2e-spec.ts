@@ -86,8 +86,17 @@ describe('Elevate API (e2e)', () => {
               ],
             });
           }
+          if (prompt.includes('Answer only from the cited sources')) {
+            return JSON.stringify({
+              answer: 'Providers wire Nest dependencies.',
+              citations: [],
+            });
+          }
           return JSON.stringify(plannerDraft);
         }),
+        embed: jest.fn(() =>
+          Promise.resolve(Array.from({ length: 768 }, () => 0.01)),
+        ),
       })
       .compile();
 
@@ -105,7 +114,7 @@ describe('Elevate API (e2e)', () => {
     jwtService = app.get(JwtService);
 
     await db.runQuery(
-      'TRUNCATE lesson_progress, ai_generations, job_target_skills, job_targets, learner_skills, learner_profiles, roadmap_lesson, course_roadmap, lessons, roadmaps, courses, users CASCADE',
+      'TRUNCATE document_chunks, lesson_progress, ai_generations, job_target_skills, job_targets, learner_skills, learner_profiles, roadmap_lesson, course_roadmap, lessons, roadmaps, courses, users CASCADE',
     );
     userA = await createUser('usera@example.com');
     userB = await createUser('userb@example.com');
@@ -511,6 +520,84 @@ describe('Elevate API (e2e)', () => {
       .set('Authorization', `Bearer ${userA.token}`)
       .send({ jobTargetId: body.jobTargetId })
       .expect(201);
+  });
+
+  it('finds lessons by description with owner-scoped full-text search', async () => {
+    const course = await request(httpServer())
+      .post('/api/course')
+      .set('Authorization', `Bearer ${userA.token}`)
+      .send({ title: 'Search Course' })
+      .expect(201);
+    const roadmap = await request(httpServer())
+      .post('/api/roadmap')
+      .set('Authorization', `Bearer ${userA.token}`)
+      .send({
+        title: 'Search Roadmap',
+        course_id: (course.body as IdBody).id,
+      })
+      .expect(201);
+    await request(httpServer())
+      .post('/api/lesson')
+      .set('Authorization', `Bearer ${userA.token}`)
+      .send({
+        title: 'Week notes',
+        lessonType: 'note',
+        description: 'Dependency injection providers',
+        roadmap_id: (roadmap.body as IdBody).id,
+      })
+      .expect(201);
+
+    const ownerHits = await request(httpServer())
+      .get('/api/lesson/search')
+      .query({ title: 'injection' })
+      .set('Authorization', `Bearer ${userA.token}`)
+      .expect(200);
+    expect(
+      (ownerHits.body as Array<{ title: string }>).map(
+        (lesson) => lesson.title,
+      ),
+    ).toEqual(expect.arrayContaining(['Week notes']));
+
+    const otherHits = await request(httpServer())
+      .get('/api/lesson/search')
+      .query({ title: 'injection' })
+      .set('Authorization', `Bearer ${userB.token}`)
+      .expect(200);
+    expect(otherHits.body).toEqual([]);
+  });
+
+  it('returns hybrid search hits only for the current user', async () => {
+    const response = await request(httpServer())
+      .post('/api/search')
+      .set('Authorization', `Bearer ${userA.token}`)
+      .send({ query: 'injection' })
+      .expect(201);
+    const body = response.body as {
+      results: Array<{ title: string }>;
+    };
+    expect(body.results.map((hit) => hit.title)).toEqual(
+      expect.arrayContaining(['Week notes']),
+    );
+
+    const other = await request(httpServer())
+      .post('/api/search')
+      .set('Authorization', `Bearer ${userB.token}`)
+      .send({ query: 'injection' })
+      .expect(201);
+    expect(
+      (other.body as { results: Array<{ title: string }> }).results.map(
+        (hit) => hit.title,
+      ),
+    ).not.toEqual(expect.arrayContaining(['Week notes']));
+  });
+
+  it('rejects tutor answers when retrieval returns no owned sources', async () => {
+    const userC = await createUser('userc@example.com');
+    await request(httpServer())
+      .post('/api/tutor/ask')
+      .set('Authorization', `Bearer ${userC.token}`)
+      .send({ question: 'What is dependency injection?' })
+      .expect(422);
   });
 
   it('returns 400 for invalid DTOs', async () => {
