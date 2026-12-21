@@ -2,7 +2,7 @@
 
 Backend REST API for the **Elevate** learning platform, built with **NestJS** and **PostgreSQL**.
 
-The service covers authentication, users, courses, roadmaps, and lessons. Nest remains the API and auth layer. Supabase is used as Postgres locally and in production.
+The service covers authentication, users, courses, roadmaps, lessons, planner, suggestions, career, search, and tutor APIs. Nest remains the API and auth layer. Supabase is used as Postgres locally and in production.
 
 ## Tech Stack
 
@@ -24,6 +24,11 @@ src/
     course/      # Course CRUD/search
     roadmap/     # Roadmap CRUD + course-roadmap linking
     lesson/      # Lesson CRUD + roadmap-lesson linking
+    planner/     # Generate preview and confirm course trees
+    suggestions/ # Library-first course suggestions
+    career/      # Job targets and skill-gap reports
+    search/      # Hybrid full-text and vector search
+    tutor/       # Cited answers from owned lesson chunks
     health/      # Public health check
   common/        # Shared decorators (@Public, @User)
   config/        # Environment loading, validation, and config modules
@@ -129,6 +134,11 @@ OAUTH_CALLBACK_URL=your_google_callback_url
 # GitHub OAuth
 GITHUB_CLIENT_ID=your_github_client_id
 GITHUB_CLIENT_SECRET=your_github_client_secret
+
+# Gemini
+GEMINI_API_KEY=
+GEMINI_MODEL=gemini-2.5-flash-lite
+GEMINI_EMBEDDING_MODEL=gemini-embedding-001
 ```
 
 ### Notes
@@ -138,7 +148,10 @@ GITHUB_CLIENT_SECRET=your_github_client_secret
 - `DATABASE_SSL=true` is required for hosted Supabase. Local Supabase uses `DATABASE_SSL=false`.
 - Production Nest/Render should use the hosted Supabase **session pooler** on port `5432`. Do not use the transaction pooler on port `6543` for this persistent API.
 - Production secrets belong in Render/GitHub secrets. Do not commit a production `.env` file.
+- Production `FRONTEND_URL` is the Vercel origin, for example `https://<vercel-app>`.
+- Production `OAUTH_CALLBACK_URL` must match the frontend Google redirect URI, for example `https://<vercel-app>/auth/google/callback`.
 - Google/GitHub login endpoints expect an OAuth `code` from the client.
+- Enable the `vector` extension on hosted Supabase before the Phase 6 migration if `CREATE EXTENSION vector` is blocked.
 
 ## Scripts
 
@@ -186,6 +199,11 @@ npm run migrate:rollback
 - `/api/course` — Course endpoints scoped to the current user
 - `/api/roadmap` — Roadmap endpoints scoped to the current user
 - `/api/lesson` — Lesson endpoints scoped to the current user
+- `POST /api/planner/generate` and `POST /api/planner/confirm`
+- `POST /api/suggestions/courses`
+- `POST /api/career/targets`
+- `POST /api/search` and `POST /api/search/reindex`
+- `POST /api/tutor/ask`
 
 Users can create courses without videos. Lessons are `link`, `pdf`, `repo`, or `note`. Note lessons do not require a URL.
 
@@ -203,13 +221,20 @@ GitHub Actions:
 
 - Pull requests and `develop`/`main` pushes run lint, unit tests, e2e tests, build, and a Docker image build.
 - CI starts Postgres for e2e and never uses the production database.
-- Pushes to `main` run hosted migrations, trigger the Render deploy hook, and hit the production health check.
+- Pushes to `main` run hosted migrations, trigger the Render deploy hook, and retry the production health check.
+
+Render API service:
+
+- Docker web service for this repo
+- Health check path `/api/health`
+- Leave Render auto-deploy off so GitHub Actions can migrate first, then call the deploy hook
+- Set runtime env on the service: `NODE_ENV`, `FRONTEND_URL`, `DATABASE_URL`, `DATABASE_SSL=true`, JWT, OAuth, and Gemini vars
 
 Required GitHub secrets for production:
 
 - `DATABASE_URL` — hosted Supabase session pooler URL
-- `RENDER_DEPLOY_HOOK_URL`
-- `PRODUCTION_HEALTH_URL` — for example `https://<render-app>/api/health`
+- `RENDER_DEPLOY_HOOK_URL` — Render service Settings deploy hook, not the public API URL
+- `PRODUCTION_HEALTH_URL` — production health URL, for example `https://<render-app>/api/health`
 
 `develop` is for PRs/CI. `main` is production.
 

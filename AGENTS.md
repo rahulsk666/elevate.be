@@ -42,7 +42,7 @@ Local Google login:
 - `OAUTH_CALLBACK_URL` and frontend redirect URI: `http://localhost:5173/auth/google/callback`
 - `FRONTEND_URL=http://localhost:5173`
 
-Production is not set up. There is no live frontend or API host yet.
+Production hosts are being set up: API on Render, frontend on Vercel, Postgres on hosted Supabase. Live URLs stay placeholders until those hosts exist.
 
 ## Phase status
 
@@ -70,6 +70,6 @@ Phase 4/5 draft lessons are `link`, `pdf`, `repo`, or `note`. No YouTube search 
 
 ## Next action
 
-Phase 6 is committed. Wait for the next requested change.
+Production repo prep is in the working tree. Host configuration and release are blocked until Render, Vercel, GitHub secrets, and live URLs are available.
 
 If the next request is YouTube videos on generated lessons, treat that as a planner change.
