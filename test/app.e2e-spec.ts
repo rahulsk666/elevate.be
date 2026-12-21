@@ -66,7 +66,28 @@ describe('Elevate API (e2e)', () => {
       })
       .overrideProvider(LLM_PROVIDER)
       .useValue({
-        generateJson: jest.fn().mockResolvedValue(JSON.stringify(plannerDraft)),
+        generateJson: jest.fn((prompt: string) => {
+          if (prompt.includes('Suggest course drafts')) {
+            return JSON.stringify({
+              drafts: [
+                {
+                  title: 'NestJS Auth Deep Dive',
+                  description: 'Fill the auth gap',
+                },
+              ],
+            });
+          }
+          if (prompt.includes('Extract canonical skills')) {
+            return JSON.stringify({
+              skills: [
+                { slug: 'nestjs', name: 'NestJS', requirement: 'must' },
+                { slug: 'typescript', name: 'TypeScript', requirement: 'must' },
+                { slug: 'docker', name: 'Docker', requirement: 'nice' },
+              ],
+            });
+          }
+          return JSON.stringify(plannerDraft);
+        }),
       })
       .compile();
 
@@ -398,6 +419,98 @@ describe('Elevate API (e2e)', () => {
         },
       })
       .expect(404);
+  });
+
+  it('returns library course matches before generated drafts', async () => {
+    await request(httpServer())
+      .post('/api/course')
+      .set('Authorization', `Bearer ${userA.token}`)
+      .send({ title: 'NestJS Library Course' })
+      .expect(201);
+
+    const response = await request(httpServer())
+      .post('/api/suggestions/courses')
+      .set('Authorization', `Bearer ${userA.token}`)
+      .send({ goal: 'NestJS' })
+      .expect(201);
+    const body = response.body as {
+      libraryMatches: Array<{ title: string }>;
+      generatedDrafts: Array<{ title: string }>;
+    };
+
+    expect(body.libraryMatches.map((course) => course.title)).toEqual(
+      expect.arrayContaining(['NestJS Library Course']),
+    );
+    expect(body.generatedDrafts[0].title).toBe('NestJS Auth Deep Dive');
+  });
+
+  it('extracts canonical skills and marks must-have gaps', async () => {
+    const catalog = await request(httpServer())
+      .get('/api/skills')
+      .set('Authorization', `Bearer ${userA.token}`)
+      .expect(200);
+    const nest = (catalog.body as Array<{ id: string; slug: string }>).find(
+      (skill) => skill.slug === 'nestjs',
+    );
+    const typescript = (
+      catalog.body as Array<{ id: string; slug: string }>
+    ).find((skill) => skill.slug === 'typescript');
+    expect(nest?.id).toBeDefined();
+    expect(typescript?.id).toBeDefined();
+
+    await request(httpServer())
+      .put('/api/learner/skills')
+      .set('Authorization', `Bearer ${userA.token}`)
+      .send({
+        skills: [
+          { skillId: nest?.id, proficiency: 'have' },
+          { skillId: typescript?.id, proficiency: 'partial' },
+        ],
+      })
+      .expect(200);
+
+    const response = await request(httpServer())
+      .post('/api/career/targets')
+      .set('Authorization', `Bearer ${userA.token}`)
+      .send({
+        title: 'Backend Engineer',
+        jdText: 'Must know NestJS and TypeScript. Docker is nice.',
+      })
+      .expect(201);
+    const body = response.body as {
+      jobTargetId: string;
+      gapReport: Array<{
+        slug: string;
+        requirement: string;
+        proficiency: string;
+      }>;
+    };
+
+    expect(body.gapReport).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          slug: 'nestjs',
+          requirement: 'must',
+          proficiency: 'have',
+        }),
+        expect.objectContaining({
+          slug: 'typescript',
+          requirement: 'must',
+          proficiency: 'partial',
+        }),
+        expect.objectContaining({
+          slug: 'docker',
+          requirement: 'nice',
+          proficiency: 'missing',
+        }),
+      ]),
+    );
+
+    await request(httpServer())
+      .post('/api/planner/generate')
+      .set('Authorization', `Bearer ${userA.token}`)
+      .send({ jobTargetId: body.jobTargetId })
+      .expect(201);
   });
 
   it('returns 400 for invalid DTOs', async () => {

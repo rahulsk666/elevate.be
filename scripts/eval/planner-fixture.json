@@ -1,0 +1,29 @@
+{
+  "weeklyHours": 6,
+  "requiredSkills": ["nestjs", "testing"],
+  "draft": {
+    "course": {
+      "title": "NestJS Foundations",
+      "description": "Learn NestJS and testing"
+    },
+    "roadmaps": [
+      {
+        "title": "Week 1",
+        "lessons": [
+          {
+            "title": "NestJS modules",
+            "lessonType": "note",
+            "description": "Study NestJS providers",
+            "estimatedMinutes": 90
+          },
+          {
+            "title": "Testing NestJS services",
+            "lessonType": "note",
+            "description": "Write unit tests",
+            "estimatedMinutes": 60
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -40,6 +40,9 @@ describe('PlannerService', () => {
     findCourseTree: jest.fn(),
     courseTitleExists: jest.fn(),
   };
+  const career = {
+    getTargetForOwner: jest.fn(),
+  };
   const config = { apiKey: 'test-key', model: 'gemini-2.5-flash-lite' };
 
   const service = new PlannerService(
@@ -47,6 +50,7 @@ describe('PlannerService', () => {
     generations as never,
     learner as never,
     persist as never,
+    career as never,
     config,
   );
 
@@ -64,6 +68,7 @@ describe('PlannerService', () => {
       generations as never,
       learner as never,
       persist as never,
+      career as never,
       { apiKey: '', model: 'gemini-2.5-flash-lite' },
     );
 
@@ -155,6 +160,28 @@ describe('PlannerService', () => {
     await expect(
       service.confirm('user-1', { generationId: 'gen-2', draft }),
     ).rejects.toBeInstanceOf(NotFoundException);
+  });
+
+  it('loads a job target when generate receives jobTargetId', async () => {
+    career.getTargetForOwner.mockResolvedValue({
+      id: 'job-1',
+      title: 'Backend Engineer',
+      jdText: 'Need NestJS',
+      skills: [{ name: 'NestJS', requirement: 'must' }],
+    });
+    llm.generateJson.mockResolvedValue(JSON.stringify(draft));
+    generations.markSucceeded.mockResolvedValue({
+      id: 'gen-1',
+      status: 'succeeded',
+      output: draft,
+    });
+
+    await service.generate('user-1', { jobTargetId: 'job-1' });
+
+    expect(career.getTargetForOwner).toHaveBeenCalledWith('user-1', 'job-1');
+    expect(llm.generateJson).toHaveBeenCalledWith(
+      expect.stringContaining('Backend Engineer'),
+    );
   });
 
   it('rejects confirm when the course title already exists', async () => {

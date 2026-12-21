@@ -9,6 +9,11 @@ type PlannerPromptInput = {
     weeklyHours?: number | null;
   } | null;
   skills: Array<{ name: string; proficiency: string }>;
+  jobTarget?: {
+    title: string;
+    jdText?: string | null;
+    skills: Array<{ name: string; requirement: string }>;
+  } | null;
 };
 
 export function buildPlannerPrompt(input: PlannerPromptInput): string {
@@ -48,6 +53,15 @@ export function buildPlannerPrompt(input: PlannerPromptInput): string {
             .map((skill) => `${skill.name} (${skill.proficiency})`)
             .join(', ')
         : 'none recorded'
+    }`,
+    `Job target: ${input.jobTarget?.title ?? 'none'}`,
+    `Job description: ${input.jobTarget?.jdText ?? 'none'}`,
+    `Job skills: ${
+      input.jobTarget?.skills.length
+        ? input.jobTarget.skills
+            .map((skill) => `${skill.name} (${skill.requirement})`)
+            .join(', ')
+        : 'none'
     }`,
   ].join('\n');
 }

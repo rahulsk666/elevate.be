@@ -52,22 +52,23 @@ Production is not set up. There is no live frontend or API host yet.
 | 1 Foundation | Done | Owner-scoped APIs, tests, env split |
 | 2 Docker / CI | Done | Local Supabase, Dockerfile, GitHub Actions |
 | 3 Product schema | Done | Learner/skill/job/generation/progress tables. Commit `8e68dd6` |
-| 4 Planner MVP | Implemented, not committed | Generate/confirm APIs. Waiting for review |
-| 5 Suggestions and career | Not started | Needs approval after Phase 4 |
+| 4 Planner MVP | Done | Generate/confirm APIs. Commit `500de5d` |
+| 5 Suggestions and career | Done | Library suggestions, JD gap report, planner jobTargetId |
 | 6 Search / RAG | Not started | After planner confirm works |
 
-## Current Phase 4 surface
+## Current Phase 5 surface
 
-- `POST /api/planner/generate` `{ goal, weeklyHours? }`
+- `POST /api/suggestions/courses` `{ goal, weeklyHours? }` — library match first, then AI drafts
+- `POST /api/career/targets` `{ title, jdText? }` — save JD, extract canonical skills, return gap report
+- `POST /api/planner/generate` `{ goal?, weeklyHours?, jobTargetId? }`
 - `POST /api/planner/confirm` `{ generationId, draft }`
-- Gemini adapter in `src/app/ai/`
-- Planner module in `src/app/planner/`
-- Prompt version `planner.v1`
+- `npm run eval:planner` — JSON validity, hour budget, skill coverage
+- Prompt versions `planner.v1`, `suggestion.v1`, `career.v1`
 
-Phase 4 draft lessons are `link`, `pdf`, `repo`, or `note`. No YouTube search yet.
+Phase 4/5 draft lessons are `link`, `pdf`, `repo`, or `note`. No YouTube search yet.
 
 ## Next action
 
-Wait for Phase 4 review. If approved, commit only when asked. Do not start Phase 5 until approved.
+Wait for Phase 6 approval. Do not start Phase 6 until asked.
 
-If the next request is YouTube videos on generated lessons, treat that as a Phase 4 change, not Phase 5.
+If the next request is YouTube videos on generated lessons, treat that as a planner change, not Phase 6.

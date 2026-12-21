@@ -25,7 +25,8 @@
     "migrate:make": "npx knex migrate:make --knexfile knexfile.ts",
     "migrate:latest": "npx knex migrate:latest --knexfile knexfile.ts",
     "migrate:latest:test": "NODE_ENV=test npx knex migrate:latest --knexfile knexfile.ts",
-    "migrate:rollback": "npx knex migrate:rollback --knexfile knexfile.ts"
+    "migrate:rollback": "npx knex migrate:rollback --knexfile knexfile.ts",
+    "eval:planner": "npx ts-node -r tsconfig-paths/register scripts/eval-planner.ts"
   },
   "dependencies": {
     "@nestjs/axios": "^12.0.0",

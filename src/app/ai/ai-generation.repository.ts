@@ -1,6 +1,8 @@
 import { Injectable } from '@nestjs/common';
 import { DatabaseService } from 'src/database/database.service';
 
+export type AiGenerationKind = 'planner' | 'career' | 'suggestion';
+
 export type AiGenerationRecord = {
   id: string;
   userId: string;
@@ -18,7 +20,7 @@ export class AiGenerationRepository {
 
   async createPending(params: {
     userId: string;
-    kind: 'planner';
+    kind: AiGenerationKind;
     promptVersion: string;
     input: unknown;
   }): Promise<AiGenerationRecord> {

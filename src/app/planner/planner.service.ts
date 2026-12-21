@@ -19,6 +19,7 @@ import {
   PLANNER_PROMPT_VERSION,
   buildPlannerPrompt,
 } from 'src/app/ai/planner.prompt';
+import { CareerService } from 'src/app/career/career.service';
 import { LearnerService } from 'src/app/learner/learner.service';
 import geminiConfig from 'src/config/gemini.config';
 import { ConfirmPlanDto } from './dto/confirm-plan.dto';
@@ -32,6 +33,7 @@ export class PlannerService {
     private readonly generations: AiGenerationRepository,
     private readonly learner: LearnerService,
     private readonly persist: PlannerPersistService,
+    private readonly career: CareerService,
     @Inject(geminiConfig.KEY)
     private readonly config: ConfigType<typeof geminiConfig>,
   ) {}
@@ -43,9 +45,17 @@ export class PlannerService {
 
     const profile = await this.learner.getProfileOrNull(userId);
     const skills = await this.learner.getSkills(userId);
+    const jobTarget = dto.jobTargetId
+      ? await this.career.getTargetForOwner(userId, dto.jobTargetId)
+      : null;
+    const goal = dto.goal?.trim() || jobTarget?.title;
+    if (!goal) {
+      throw new BadRequestException('goal or jobTargetId is required');
+    }
     const input = {
-      goal: dto.goal,
+      goal,
       weeklyHours: dto.weeklyHours ?? profile?.weeklyHours ?? null,
+      jobTargetId: dto.jobTargetId ?? null,
     };
     const generation = await this.generations.createPending({
       userId,
@@ -58,10 +68,11 @@ export class PlannerService {
     try {
       raw = await this.llm.generateJson(
         buildPlannerPrompt({
-          goal: dto.goal,
+          goal,
           weeklyHours: dto.weeklyHours,
           profile,
           skills,
+          jobTarget,
         }),
       );
     } catch (error) {

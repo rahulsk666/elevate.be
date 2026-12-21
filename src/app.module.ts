@@ -10,6 +10,8 @@ import { LessonModule } from './app/lesson/lesson.module';
 import { HealthModule } from './app/health/health.module';
 import { LearnerModule } from './app/learner/learner.module';
 import { PlannerModule } from './app/planner/planner.module';
+import { SuggestionsModule } from './app/suggestions/suggestions.module';
+import { CareerModule } from './app/career/career.module';
 import jwtConfig from './config/jwt.config';
 import geminiConfig from './config/gemini.config';
 import googleOauthConfig from './config/google-oauth.config';
@@ -50,6 +52,8 @@ loadEnv();
     HealthModule,
     LearnerModule,
     PlannerModule,
+    SuggestionsModule,
+    CareerModule,
   ],
 })
 export class AppModule {}

@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { AiModule } from 'src/app/ai/ai.module';
+import { CareerModule } from 'src/app/career/career.module';
 import { CourseModule } from 'src/app/course/course.module';
 import { LearnerModule } from 'src/app/learner/learner.module';
 import { LessonModule } from 'src/app/lesson/lesson.module';
@@ -15,6 +16,7 @@ import { PlannerService } from './planner.service';
   imports: [
     DatabaseModule,
     AiModule,
+    CareerModule,
     LearnerModule,
     CourseModule,
     RoadmapModule,
