@@ -63,8 +63,9 @@ describe('Phase 3 schema (e2e)', () => {
 
   it('rolls the copilot schema back without dropping core tables', async () => {
     await db.migrate.latest();
-    await db.migrate.down();
-    await db.migrate.down();
+    while (await tableExists('skills')) {
+      await db.migrate.down();
+    }
 
     for (const tableName of NEW_TABLES) {
       await expect(tableExists(tableName)).resolves.toBe(false);
@@ -109,7 +110,9 @@ describe('Phase 6 schema (e2e)', () => {
     await db.migrate.latest();
     await expect(tableExists('document_chunks')).resolves.toBe(true);
 
-    await db.migrate.down();
+    while (await tableExists('document_chunks')) {
+      await db.migrate.down();
+    }
     await expect(tableExists('document_chunks')).resolves.toBe(false);
     await expect(tableExists('skills')).resolves.toBe(true);
 

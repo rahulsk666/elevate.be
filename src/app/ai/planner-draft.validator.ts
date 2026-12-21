@@ -1,12 +1,14 @@
 import { UnprocessableEntityException } from '@nestjs/common';
-import type { lessonType } from 'src/app/lesson/types/lesson-type.types';
+import {
+  LESSON_TYPES,
+  type lessonType,
+} from 'src/app/lesson/types/lesson-type.types';
+import { isYoutubeUrl } from 'src/app/lesson/youtube-url';
 import type {
   PlannerDraft,
   PlannerLessonDraft,
   PlannerRoadmapDraft,
 } from './planner-draft';
-
-const LESSON_TYPES: lessonType[] = ['link', 'pdf', 'repo', 'note'];
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -54,6 +56,11 @@ function parseLesson(value: unknown): PlannerLessonDraft {
     } catch {
       throw new UnprocessableEntityException('Planner lesson URL is invalid');
     }
+  }
+  if (lessonType === 'video' && url && !isYoutubeUrl(url)) {
+    throw new UnprocessableEntityException(
+      'Video lessons require a YouTube URL',
+    );
   }
   const estimatedMinutes =
     value.estimatedMinutes === undefined

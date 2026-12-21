@@ -77,3 +77,26 @@ export function selectRoadmapByCourseId(
   const values = [course_id, userId];
   return { query, values };
 }
+
+export function selectRoadmapsByCourseId(course_id: string): {
+  query: string;
+  values: unknown[];
+} {
+  const query = `
+  SELECT 
+    r.id,
+    r.title,
+    r.subtitle,
+    r.description, 
+    r.roadmap_status AS "roadmapStatus",
+    r.created_by AS "createdBy",
+    r.created_at AS "createdAt",
+    r.updated_at AS "updatedAt"
+    FROM course_roadmap cr
+    INNER JOIN roadmaps r ON r.id = cr.roadmap_id
+    WHERE cr.course_id = $1
+    ORDER BY cr.roadmap_order ASC;
+    `;
+
+  return { query, values: [course_id] };
+}

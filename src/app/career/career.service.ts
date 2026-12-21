@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   Inject,
   Injectable,
   NotFoundException,
@@ -15,9 +16,16 @@ import {
   mapExtractedSkills,
   type ExtractedSkill,
 } from './career.mapper';
-import { CAREER_PROMPT_VERSION, buildCareerPrompt } from './career.prompt';
+import {
+  CAREER_PROMPT_VERSION,
+  RESUME_PROMPT_VERSION,
+  buildCareerPrompt,
+  buildResumePrompt,
+} from './career.prompt';
 import { CareerRepository } from './career.repository';
 import { CreateJobTargetDto } from './dto/create-job-target.dto';
+import { ParseResumeDto } from './dto/parse-resume.dto';
+import { RESUME_PARSER, type ResumeParser } from './resume.parser';
 
 @Injectable()
 export class CareerService {
@@ -28,6 +36,7 @@ export class CareerService {
     private readonly generations: AiGenerationRepository,
     @Inject(geminiConfig.KEY)
     private readonly config: ConfigType<typeof geminiConfig>,
+    @Inject(RESUME_PARSER) private readonly resumeParser: ResumeParser,
   ) {}
 
   async createTarget(userId: string, dto: CreateJobTargetDto) {
@@ -87,6 +96,98 @@ export class CareerService {
         error instanceof Error ? error.message : 'Invalid career JSON';
       await this.generations.markFailed(generation.id, message, raw);
       throw new UnprocessableEntityException('Invalid career JSON');
+    }
+  }
+
+  async listTargets(userId: string) {
+    return this.careerRepo.listTargets(userId);
+  }
+
+  async getTargetReport(userId: string, jobTargetId: string) {
+    const target = await this.getTargetForOwner(userId, jobTargetId);
+    const learnerSkills = await this.learner.getSkills(userId);
+    return {
+      jobTargetId: target.id,
+      title: target.title,
+      jdText: target.jdText,
+      skills: target.skills,
+      gapReport: buildGapReport(target.skills, learnerSkills),
+    };
+  }
+
+  async parseResume(
+    userId: string,
+    file: { buffer: Buffer; mimetype: string } | undefined,
+    dto: ParseResumeDto,
+  ) {
+    if (!this.config.apiKey) {
+      throw new ServiceUnavailableException('GEMINI_API_KEY is not configured');
+    }
+    if (!file?.buffer) {
+      throw new BadRequestException('Resume PDF is required');
+    }
+    if (file.mimetype !== 'application/pdf') {
+      throw new BadRequestException('Resume must be a PDF');
+    }
+
+    if (dto.jobTargetId) {
+      await this.getTargetForOwner(userId, dto.jobTargetId);
+    }
+
+    const text = await this.resumeParser.parsePdf(file.buffer);
+    const catalog = await this.learner.listSkills();
+    const generation = await this.generations.createPending({
+      userId,
+      kind: 'career',
+      promptVersion: RESUME_PROMPT_VERSION,
+      input: { source: 'resume', jobTargetId: dto.jobTargetId ?? null },
+    });
+
+    let raw: string;
+    try {
+      raw = await this.llm.generateJson(
+        buildResumePrompt({
+          resumeText: text,
+          catalog,
+        }),
+      );
+    } catch (error) {
+      const message =
+        error instanceof Error ? error.message : 'Resume extraction failed';
+      await this.generations.markFailed(generation.id, message);
+      throw error;
+    }
+
+    try {
+      const extracted = this.parseExtractedSkills(raw);
+      const skills = mapExtractedSkills(extracted, catalog);
+      await this.learner.upsertHaveSkills(
+        userId,
+        skills.map((skill) => skill.skillId),
+      );
+      await this.generations.markSucceeded(generation.id, { skills });
+      const learnerSkills = await this.learner.getSkills(userId);
+      const gapReport = dto.jobTargetId
+        ? buildGapReport(
+            (await this.getTargetForOwner(userId, dto.jobTargetId)).skills,
+            learnerSkills,
+          )
+        : [];
+      return {
+        generationId: generation.id,
+        textPreview: text.slice(0, 500),
+        skills,
+        learnerSkills,
+        gapReport,
+      };
+    } catch (error) {
+      if (error instanceof NotFoundException) {
+        throw error;
+      }
+      const message =
+        error instanceof Error ? error.message : 'Invalid resume JSON';
+      await this.generations.markFailed(generation.id, message, raw);
+      throw new UnprocessableEntityException('Invalid resume JSON');
     }
   }
 

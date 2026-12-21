@@ -33,6 +33,23 @@ export class CareerRepository {
     return result.rows[0];
   }
 
+  async listTargets(userId: string): Promise<JobTargetRecord[]> {
+    const result = await this.db.runQuery<JobTargetRecord>(
+      `
+        SELECT
+          id,
+          user_id AS "userId",
+          title,
+          jd_text AS "jdText"
+        FROM job_targets
+        WHERE user_id = $1
+        ORDER BY created_at DESC
+      `,
+      [userId],
+    );
+    return result.rows;
+  }
+
   async findTargetForOwner(
     id: string,
     userId: string,

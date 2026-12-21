@@ -1,4 +1,4 @@
-import { NotFoundException } from '@nestjs/common';
+import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { LessonService } from './lesson.service';
 
 describe('LessonService', () => {
@@ -21,12 +21,21 @@ describe('LessonService', () => {
     indexLesson: jest.fn(),
     removeLesson: jest.fn(),
   };
+  const roadmapService = {
+    findById: jest.fn().mockResolvedValue({ id: 'roadmap-1' }),
+  };
+  const courseAccess = {
+    requireReadableLesson: jest.fn(),
+    requireReadableRoadmap: jest.fn(),
+  };
 
   const service = new LessonService(
     lessonRepo,
     roadmapLessonRepo as never,
     db as never,
     indexer as never,
+    roadmapService as never,
+    courseAccess as never,
   );
 
   beforeEach(() => {
@@ -78,5 +87,19 @@ describe('LessonService', () => {
       'user-1',
     );
     expect(lessonRepo.create).toHaveBeenCalled();
+  });
+
+  it('rejects video lessons with a non-YouTube URL', async () => {
+    await expect(
+      service.create(
+        {
+          title: 'Watch',
+          lessonType: 'video',
+          url: 'https://example.com/video',
+          roadmap_id: '550e8400-e29b-41d4-a716-446655440000',
+        },
+        'user-1',
+      ),
+    ).rejects.toBeInstanceOf(BadRequestException);
   });
 });

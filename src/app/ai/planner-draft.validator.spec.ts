@@ -46,4 +46,43 @@ describe('parsePlannerDraft', () => {
       }),
     ).toThrow(UnprocessableEntityException);
   });
+
+  it('accepts video lessons with a YouTube URL', () => {
+    const draft = parsePlannerDraft({
+      ...validDraft,
+      roadmaps: [
+        {
+          title: 'Week 1',
+          lessons: [
+            {
+              title: 'Watch providers',
+              lessonType: 'video',
+              url: 'https://youtu.be/dQw4w9WgXcQ',
+            },
+          ],
+        },
+      ],
+    });
+    expect(draft.roadmaps[0].lessons[0].lessonType).toBe('video');
+  });
+
+  it('rejects video lessons with a non-YouTube URL', () => {
+    expect(() =>
+      parsePlannerDraft({
+        ...validDraft,
+        roadmaps: [
+          {
+            title: 'Week 1',
+            lessons: [
+              {
+                title: 'Watch providers',
+                lessonType: 'video',
+                url: 'https://example.com/video',
+              },
+            ],
+          },
+        ],
+      }),
+    ).toThrow(UnprocessableEntityException);
+  });
 });

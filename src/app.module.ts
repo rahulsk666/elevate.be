@@ -14,6 +14,10 @@ import { SuggestionsModule } from './app/suggestions/suggestions.module';
 import { CareerModule } from './app/career/career.module';
 import { SearchModule } from './app/search/search.module';
 import { TutorModule } from './app/tutor/tutor.module';
+import { ProgressModule } from './app/progress/progress.module';
+import { QuizModule } from './app/quiz/quiz.module';
+import { EnrollmentModule } from './app/enrollment/enrollment.module';
+import { AnalyticsModule } from './app/analytics/analytics.module';
 import jwtConfig from './config/jwt.config';
 import geminiConfig from './config/gemini.config';
 import googleOauthConfig from './config/google-oauth.config';
@@ -58,6 +62,10 @@ loadEnv();
     CareerModule,
     SearchModule,
     TutorModule,
+    ProgressModule,
+    QuizModule,
+    EnrollmentModule,
+    AnalyticsModule,
   ],
 })
 export class AppModule {}

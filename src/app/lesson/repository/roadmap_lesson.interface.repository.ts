@@ -9,4 +9,6 @@ export interface roadmapLessonRepository {
     lessonId: string,
     client?: PoolClient,
   ): Promise<void>;
+  listLessonIds(roadmapId: string): Promise<string[]>;
+  reorder(roadmapId: string, lessonIds: string[]): Promise<void>;
 }

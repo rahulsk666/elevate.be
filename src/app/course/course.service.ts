@@ -37,6 +37,14 @@ export class CourseService {
     return course;
   }
 
+  async findPublished(id: string) {
+    const course = await this.courseRepo.findById(id);
+    if (!course || course.status !== 'published') {
+      return null;
+    }
+    return course;
+  }
+
   async findByTitle(title: string, userId: string) {
     return await this.courseRepo.findByTitle(title, userId);
   }

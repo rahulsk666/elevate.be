@@ -26,7 +26,7 @@ src/
     lesson/      # Lesson CRUD + roadmap-lesson linking
     planner/     # Generate preview and confirm course trees
     suggestions/ # Library-first course suggestions
-    career/      # Job targets and skill-gap reports
+    career/      # Job targets, resume parse, and skill-gap reports
     search/      # Hybrid full-text and vector search
     tutor/       # Cited answers from owned lesson chunks
     health/      # Public health check
@@ -186,7 +186,7 @@ npm run migrate:rollback
 ## API Overview
 
 - **Global API prefix:** `/api`
-- **Swagger UI:** `/swagger` (e.g. `http://localhost:3000/swagger`)
+- **Swagger UI:** `/swagger` in non-production environments (e.g. `http://localhost:3000/swagger`). Production does not mount Swagger.
 - **Health:** `GET /api/health`
 
 ### Main route groups
@@ -201,13 +201,20 @@ npm run migrate:rollback
 - `/api/lesson` — Lesson endpoints scoped to the current user
 - `POST /api/planner/generate` and `POST /api/planner/confirm`
 - `POST /api/suggestions/courses`
-- `POST /api/career/targets`
+- `POST /api/career/targets`, `GET /api/career/targets`, `GET /api/career/targets/:id`
+- `POST /api/career/resume` — multipart PDF resume parse and skill mapping
 - `POST /api/search` and `POST /api/search/reindex`
 - `POST /api/tutor/ask`
 
-Users can create courses without videos. Lessons are `link`, `pdf`, `repo`, or `note`. Note lessons do not require a URL.
+Users can create courses without videos. Lessons are `link`, `pdf`, `repo`, `note`, or `video`. Video lessons require a YouTube URL. Note lessons do not require a URL.
 
-> Most routes are protected by a global JWT guard. Public routes are explicitly marked with `@Public()`. Course, roadmap, and lesson reads are limited to the authenticated owner.
+- `/api/progress` — lesson progress and course/roadmap completion rollups
+- `PATCH /api/roadmap/course/:id/order` and `PATCH /api/lesson/roadmap/:id/order` — reorder owned content
+- `/api/quiz` — generate, take, and review quizzes
+- `GET /api/catalog/courses`, `POST /api/course/:id/enroll`, `POST /api/course/:id/publish`
+- `/api/analytics/dashboard` and `/api/analytics/quiz-suggestions`
+
+> Most routes are protected by a global JWT guard. Public routes are explicitly marked with `@Public()`. Private course trees stay owner-only. Published courses can be read by enrolled learners.
 
 ## Authentication
 

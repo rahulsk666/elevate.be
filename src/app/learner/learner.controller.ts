@@ -1,24 +1,30 @@
 import { Body, Controller, Get, Put } from '@nestjs/common';
+import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { User } from 'src/common/decorators/user.decorator';
 import { UpsertLearnerProfileDto } from './dto/upsert-learner-profile.dto';
 import { UpsertLearnerSkillsDto } from './dto/upsert-learner-skills.dto';
 import { LearnerService } from './learner.service';
 
+@ApiTags('learner')
+@ApiBearerAuth()
 @Controller()
 export class LearnerController {
   constructor(private readonly learnerService: LearnerService) {}
 
   @Get('skills')
+  @ApiOperation({ summary: 'List the canonical skill catalog' })
   listSkills() {
     return this.learnerService.listSkills();
   }
 
   @Get('learner/profile')
+  @ApiOperation({ summary: 'Get the current learner profile' })
   getProfile(@User('id') userId: string) {
     return this.learnerService.getProfile(userId);
   }
 
   @Put('learner/profile')
+  @ApiOperation({ summary: 'Create or update the current learner profile' })
   upsertProfile(
     @User('id') userId: string,
     @Body() dto: UpsertLearnerProfileDto,
@@ -27,11 +33,13 @@ export class LearnerController {
   }
 
   @Get('learner/skills')
+  @ApiOperation({ summary: 'List the current learner skill proficiencies' })
   getSkills(@User('id') userId: string) {
     return this.learnerService.getSkills(userId);
   }
 
   @Put('learner/skills')
+  @ApiOperation({ summary: 'Replace the current learner skill proficiencies' })
   replaceSkills(
     @User('id') userId: string,
     @Body() dto: UpsertLearnerSkillsDto,

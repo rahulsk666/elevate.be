@@ -17,12 +17,16 @@ Frontend lives in `/Users/rahul/Documents/Code/React/elevate.fe`. This repo is t
 ## Locked product decisions
 
 - Core: personal learning-plan copilot. Generate is preview only. Confirm writes `Course -> Roadmap -> Lesson`.
-- Career/skill-gap planner comes after the planner MVP.
+- Career/skill-gap planner is a supporting feature after the planner MVP.
 - Course suggestions v1: match the user's library first, then AI drafts for gaps.
 - Manual course creation stays available. Courses do not require videos.
 - Nest is API and auth. Supabase is Postgres. Redis is deferred.
 - LLM: Gemini Flash-Lite. `GEMINI_API_KEY` belongs in gitignored `.env.local`.
-- YouTube lesson videos were discussed after Phase 4 planning. They are not in the Phase 4 implementation. Ask before adding them.
+- YouTube v1: store and validate a pasted YouTube URL as lesson type `video`. The planner does not search YouTube.
+- Public courses: authenticated users browse, enroll, and track their own progress on the original course. No cloning.
+- `published` is public, `draft` is private, `archived` stays hidden from the catalog.
+- Search and tutor stay owner-scoped.
+- Swagger is mounted at `/swagger` only when `NODE_ENV !== 'production'`.
 
 ## Environment
 
@@ -55,21 +59,29 @@ Production hosts are being set up: API on Render, frontend on Vercel, Postgres o
 | 4 Planner MVP | Done | Generate/confirm APIs. Commit `500de5d` |
 | 5 Suggestions and career | Done | Library suggestions, JD gap report, planner jobTargetId. Commit `fa27a1e` |
 | 6 Search / RAG | Done | Full-text search, pgvector chunks, hybrid search, cited tutor |
+| 7 Materials, ownership, progress | Done | Video YouTube lessons, parent ownership, reorder, progress APIs, Swagger backfill |
+| 8 AI quizzes | Done | Generate/submit/history APIs. Gemini mocked in tests |
+| 9 Public catalog and enrollment | Done | Catalog, enroll/unenroll, enrolled read/progress |
+| 10 Dashboard analytics | Done | Dashboard aggregates and quiz suggestions |
+| 11 Resume skill gap | Done | PDF resume parse, learner skill write, job-target list/get |
 
-## Current Phase 6 surface
+## Current API surface
 
-- `GET /api/course/search`, `GET /api/roadmap/search`, `GET /api/lesson/search` use owner-scoped Postgres full-text search
-- `document_chunks` stores one Gemini embedding per lesson
-- `POST /api/search` `{ query, limit? }` hybrid FTS + vector search
-- `POST /api/search/reindex` owner-scoped chunk catch-up
-- `POST /api/tutor/ask` `{ question }` cited answers; 422 when no owned sources
-- Prompt version `tutor.v1`
-- Embedding model `gemini-embedding-001` at 768 dimensions
-
-Phase 4/5 draft lessons are `link`, `pdf`, `repo`, or `note`. No YouTube search yet.
+- Course, roadmap, and lesson CRUD with `link | pdf | repo | note | video` lessons
+- Video lessons require a `youtube.com` or `youtu.be` URL
+- `PATCH /api/roadmap/course/:id/order` and `PATCH /api/lesson/roadmap/:id/order`
+- `GET/PUT /api/progress/lesson/:id`, `GET /api/progress/roadmap/:id`, `GET /api/progress/course/:id`
+- Planner generate/confirm, including `video` lessons when a YouTube URL is present
+- Quiz generate/list/get/attempt/history
+- Published catalog, enroll/unenroll, enrolled read and progress
+- `GET /api/analytics/dashboard` and `GET /api/analytics/quiz-suggestions`
+- `POST /api/career/targets`, `GET /api/career/targets`, `GET /api/career/targets/:id`
+- `POST /api/career/resume` multipart PDF parse; mapped skills written to `learner_skills`
+- Owner-scoped search, hybrid search, and cited tutor
+- Swagger at `/swagger` outside production, with JWT bearer auth
 
 ## Next action
 
-Production repo prep is in the working tree. Host configuration and release are blocked until Render, Vercel, GitHub secrets, and live URLs are available.
+Backend product phases 7-11 are implemented in the working tree. Host configuration and release stay blocked until Render, Vercel, GitHub secrets, and live URLs are available.
 
-If the next request is YouTube videos on generated lessons, treat that as a planner change.
+Frontend work in `elevate.fe` remains out of scope until asked.

@@ -148,4 +148,20 @@ export class LearnerService {
 
     return this.getSkills(userId);
   }
+
+  async upsertHaveSkills(userId: string, skillIds: string[]): Promise<void> {
+    const uniqueIds = [...new Set(skillIds)];
+    for (const skillId of uniqueIds) {
+      await this.db.runQuery(
+        `
+          INSERT INTO learner_skills (user_id, skill_id, proficiency)
+          VALUES ($1, $2, 'have')
+          ON CONFLICT (user_id, skill_id) DO UPDATE SET
+            proficiency = 'have',
+            updated_at = NOW()
+        `,
+        [userId, skillId],
+      );
+    }
+  }
 }

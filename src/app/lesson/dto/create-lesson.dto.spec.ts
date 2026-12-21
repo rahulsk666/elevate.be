@@ -24,4 +24,15 @@ describe('CreateLessonDto', () => {
     const errors = await validate(dto);
     expect(errors.length).toBeGreaterThan(0);
   });
+
+  it('accepts video lessons with a url', async () => {
+    const dto = plainToInstance(CreateLessonDto, {
+      title: 'Watch providers',
+      lessonType: 'video',
+      url: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
+      roadmap_id: roadmapId,
+    });
+    const errors = await validate(dto);
+    expect(errors).toHaveLength(0);
+  });
 });

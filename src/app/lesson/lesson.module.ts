@@ -1,4 +1,6 @@
 import { Module } from '@nestjs/common';
+import { CourseModule } from 'src/app/course/course.module';
+import { RoadmapModule } from 'src/app/roadmap/roadmap.module';
 import { SearchModule } from 'src/app/search/search.module';
 import { DatabaseModule } from 'src/database/database.module';
 import { LessonController } from './lesson.controller';
@@ -9,13 +11,13 @@ import { ROADMAP_LESSON_REPOSITORY } from './repository/roadmap_lesson.interface
 import { roadmapLessonPGRepository } from './repository/roadmap_lesson.repository';
 
 @Module({
-  imports: [DatabaseModule, SearchModule],
+  imports: [DatabaseModule, SearchModule, RoadmapModule, CourseModule],
   controllers: [LessonController],
   providers: [
     LessonService,
     { provide: LESSON_REPOSITORY, useClass: lessonPgRepository },
     { provide: ROADMAP_LESSON_REPOSITORY, useClass: roadmapLessonPGRepository },
   ],
-  exports: [LESSON_REPOSITORY, ROADMAP_LESSON_REPOSITORY],
+  exports: [LESSON_REPOSITORY, ROADMAP_LESSON_REPOSITORY, LessonService],
 })
 export class LessonModule {}
