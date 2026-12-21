@@ -1,5 +1,4 @@
-export function selectAllRoadmap(): string {
-  return `
+const roadmapSelect = `
   SELECT id,
     title,
     subtitle,
@@ -8,8 +7,17 @@ export function selectAllRoadmap(): string {
     created_by AS "createdBy",
     created_at AS "createdAt",
     updated_at AS "updatedAt"
-    FROM roadmaps;
-    `;
+    FROM roadmaps
+`;
+
+export function selectAllRoadmap(userId: string): {
+  query: string;
+  values: unknown[];
+} {
+  return {
+    query: `${roadmapSelect} WHERE created_by = $1`,
+    values: [userId],
+  };
 }
 
 export function selectRoadmapById(id: string): {
@@ -17,64 +25,54 @@ export function selectRoadmapById(id: string): {
   values: unknown[];
 } {
   const query = `
-  SELECT id,
-    title,
-    subtitle,
-    description, 
-    roadmap_status AS "roadmapStatus",
-    created_by AS "createdBy",
-    created_at AS "createdAt",
-    updated_at AS "updatedAt"
-    FROM roadmaps
+  ${roadmapSelect}
     WHERE id = $1;
     `;
   const values = [id];
   return { query, values };
 }
 
-export function selectRoadmapByTitle(title: string): {
+export function selectRoadmapByTitle(
+  title: string,
+  userId: string,
+): {
   query: string;
   values: unknown[];
 } {
   const query = `
-  SELECT id,
-    title,
-    subtitle,
-    description, 
-    roadmap_status AS "roadmapStatus",
-    created_by AS "createdBy",
-    created_at AS "createdAt",
-    updated_at AS "updatedAt"
-    FROM roadmaps
-    WHERE title ILIKE $1;
+  ${roadmapSelect}
+    WHERE created_by = $1 AND title ILIKE $2;
     `;
 
-  const titleString = title ? `%${title}%` : null;
+  const titleString = title ? `%${title}%` : '%%';
 
-  const values = [titleString];
+  const values = [userId, titleString];
   return { query, values };
 }
 
-export function selectRoadmapByCourseId(course_id: string): {
+export function selectRoadmapByCourseId(
+  course_id: string,
+  userId: string,
+): {
   query: string;
   values: unknown[];
 } {
   const query = `
   SELECT 
-    id,
-    title,
-    subtitle,
-    description, 
-    roadmap_status AS "roadmapStatus",
-    created_by AS "createdBy",
-    created_at AS "createdAt",
-    updated_at AS "updatedAt"
+    r.id,
+    r.title,
+    r.subtitle,
+    r.description, 
+    r.roadmap_status AS "roadmapStatus",
+    r.created_by AS "createdBy",
+    r.created_at AS "createdAt",
+    r.updated_at AS "updatedAt"
     FROM course_roadmap cr
     INNER JOIN roadmaps r ON r.id = cr.roadmap_id
-    WHERE cr.course_id = $1
+    WHERE cr.course_id = $1 AND r.created_by = $2
     ORDER BY cr.roadmap_order ASC;
     `;
 
-  const values = [course_id];
+  const values = [course_id, userId];
   return { query, values };
 }

@@ -25,24 +25,27 @@ export class CourseService {
     });
   }
 
-  async findAll() {
-    return await this.courseRepo.findAll();
+  async findAll(userId: string) {
+    return await this.courseRepo.findAll(userId);
   }
 
-  async findById(id: string) {
+  async findById(id: string, userId: string) {
     const course = await this.courseRepo.findById(id);
-    if (!course) {
+    if (!course || course.createdBy !== userId) {
       throw new NotFoundException('Course not found');
     }
     return course;
   }
 
-  async findByTitle(title: string) {
-    return await this.courseRepo.findByTitle(title);
+  async findByTitle(title: string, userId: string) {
+    return await this.courseRepo.findByTitle(title, userId);
   }
 
-  async findByCondition(condition: Record<string, any>) {
-    return await this.courseRepo.findByCondition(condition);
+  async findByCondition(condition: Record<string, any>, userId: string) {
+    return await this.courseRepo.findByCondition({
+      ...condition,
+      created_by: userId,
+    });
   }
 
   async update(id: string, updateCourseDto: UpdateCourseDto, userId: string) {
@@ -67,7 +70,7 @@ export class CourseService {
     const deleted = await this.courseRepo.delete(id);
 
     if (!deleted) {
-      throw new InternalServerErrorException('Failed to delete lesson');
+      throw new InternalServerErrorException('Failed to delete course');
     }
   }
 }

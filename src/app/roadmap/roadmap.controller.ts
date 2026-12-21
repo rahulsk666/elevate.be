@@ -28,23 +28,23 @@ export class RoadmapController {
   }
 
   @Get('search')
-  findByTitle(@Query() query: FindRoadmapTitleDto) {
-    return this.roadmapService.findByTitle(query.title);
+  findByTitle(@Query() query: FindRoadmapTitleDto, @User('id') userId: string) {
+    return this.roadmapService.findByTitle(query.title, userId);
   }
 
   @Get()
-  findAll() {
-    return this.roadmapService.findAll();
-  }
-
-  @Get(':id')
-  findOne(@Param() param: FindRoadmapIdDto) {
-    return this.roadmapService.findById(param.id);
+  findAll(@User('id') userId: string) {
+    return this.roadmapService.findAll(userId);
   }
 
   @Get('course/:id')
-  findByCourse(@Param() param: FindRoadmapIdDto) {
-    return this.roadmapService.findByCourse(param.id);
+  findByCourse(@Param() param: FindRoadmapIdDto, @User('id') userId: string) {
+    return this.roadmapService.findByCourse(param.id, userId);
+  }
+
+  @Get(':id')
+  findOne(@Param() param: FindRoadmapIdDto, @User('id') userId: string) {
+    return this.roadmapService.findById(param.id, userId);
   }
 
   @Patch(':id')

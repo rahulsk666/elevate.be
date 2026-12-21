@@ -1,0 +1,204 @@
+import { INestApplication, ValidationPipe } from '@nestjs/common';
+import { Test } from '@nestjs/testing';
+import { JwtModule, JwtService } from '@nestjs/jwt';
+import request from 'supertest';
+import { App } from 'supertest/types';
+import { AppModule } from '../src/app.module';
+import { AuthService } from '../src/app/auth/auth.service';
+import { DatabaseService } from '../src/database/database.service';
+
+type IdBody = { id: string; title?: string; lessonType?: string };
+
+describe('Elevate API (e2e)', () => {
+  let app: INestApplication;
+  let db: DatabaseService;
+  let jwtService: JwtService;
+  let userA: { id: string; token: string };
+  let userB: { id: string; token: string };
+
+  function httpServer(): App {
+    return app.getHttpServer() as App;
+  }
+
+  async function createUser(email: string) {
+    const result = await db.runQuery<{ id: string }>(
+      `INSERT INTO users (name, email) VALUES ($1, $2) RETURNING id`,
+      [email.split('@')[0], email],
+    );
+    const id = result.rows[0].id;
+    const token = await jwtService.signAsync({ id });
+    return { id, token };
+  }
+
+  beforeAll(async () => {
+    const moduleRef = await Test.createTestingModule({
+      imports: [
+        AppModule,
+        JwtModule.register({ secret: process.env.JWT_SECRET }),
+      ],
+    })
+      .overrideProvider(AuthService)
+      .useValue({
+        googleLogin: jest.fn().mockResolvedValue({ ok: true }),
+        githubLogin: jest.fn().mockResolvedValue({ ok: true }),
+        refreshToken: jest.fn(),
+        signOut: jest.fn(),
+      })
+      .compile();
+
+    app = moduleRef.createNestApplication();
+    app.setGlobalPrefix('api');
+    app.useGlobalPipes(
+      new ValidationPipe({
+        whitelist: true,
+        transform: true,
+      }),
+    );
+    await app.init();
+
+    db = app.get(DatabaseService);
+    jwtService = app.get(JwtService);
+
+    await db.runQuery(
+      'TRUNCATE roadmap_lesson, course_roadmap, lessons, roadmaps, courses, users CASCADE',
+    );
+    userA = await createUser('usera@example.com');
+    userB = await createUser('userb@example.com');
+  });
+
+  afterAll(async () => {
+    await app.close();
+  });
+
+  it('exposes a public health check', async () => {
+    await request(httpServer()).get('/api/health').expect(200).expect({
+      status: 'ok',
+    });
+  });
+
+  it('rejects unauthenticated access to protected routes', async () => {
+    await request(httpServer()).get('/api/course').expect(401);
+  });
+
+  it('keeps OAuth login routes public', async () => {
+    await request(httpServer())
+      .post('/api/auth/google/login')
+      .send({ code: 'public-route-check' })
+      .expect(201);
+  });
+
+  it('creates a course, roadmap, and note lesson without a video', async () => {
+    const course = await request(httpServer())
+      .post('/api/course')
+      .set('Authorization', `Bearer ${userA.token}`)
+      .send({ title: 'Manual Course' })
+      .expect(201);
+    const courseBody = course.body as IdBody;
+
+    const roadmap = await request(httpServer())
+      .post('/api/roadmap')
+      .set('Authorization', `Bearer ${userA.token}`)
+      .send({ title: 'Week 1', course_id: courseBody.id })
+      .expect(201);
+    const roadmapBody = roadmap.body as IdBody;
+
+    const lesson = await request(httpServer())
+      .post('/api/lesson')
+      .set('Authorization', `Bearer ${userA.token}`)
+      .send({
+        title: 'Notes',
+        lessonType: 'note',
+        description: 'Read chapter 1',
+        roadmap_id: roadmapBody.id,
+      })
+      .expect(201);
+    const lessonBody = lesson.body as IdBody;
+
+    const fetched = await request(httpServer())
+      .get(`/api/lesson/${lessonBody.id}`)
+      .set('Authorization', `Bearer ${userA.token}`)
+      .expect(200);
+    const fetchedBody = fetched.body as IdBody;
+
+    expect(fetchedBody.title).toBe('Notes');
+    expect(fetchedBody.lessonType).toBe('note');
+  });
+
+  it('does not treat roadmap as a lesson id', async () => {
+    const course = await request(httpServer())
+      .post('/api/course')
+      .set('Authorization', `Bearer ${userA.token}`)
+      .send({ title: 'Route Course' })
+      .expect(201);
+    const courseBody = course.body as IdBody;
+
+    const roadmap = await request(httpServer())
+      .post('/api/roadmap')
+      .set('Authorization', `Bearer ${userA.token}`)
+      .send({ title: 'Route Roadmap', course_id: courseBody.id })
+      .expect(201);
+    const roadmapBody = roadmap.body as IdBody;
+
+    await request(httpServer())
+      .get(`/api/lesson/roadmap/${roadmapBody.id}`)
+      .set('Authorization', `Bearer ${userA.token}`)
+      .expect(200);
+  });
+
+  it('prevents user A from reading user B resources', async () => {
+    const course = await request(httpServer())
+      .post('/api/course')
+      .set('Authorization', `Bearer ${userB.token}`)
+      .send({ title: 'Private Course' })
+      .expect(201);
+    const courseBody = course.body as IdBody;
+
+    const roadmap = await request(httpServer())
+      .post('/api/roadmap')
+      .set('Authorization', `Bearer ${userB.token}`)
+      .send({ title: 'Private Roadmap', course_id: courseBody.id })
+      .expect(201);
+    const roadmapBody = roadmap.body as IdBody;
+
+    const lesson = await request(httpServer())
+      .post('/api/lesson')
+      .set('Authorization', `Bearer ${userB.token}`)
+      .send({
+        title: 'Private note',
+        lessonType: 'note',
+        roadmap_id: roadmapBody.id,
+      })
+      .expect(201);
+    const lessonBody = lesson.body as IdBody;
+
+    const list = await request(httpServer())
+      .get('/api/course')
+      .set('Authorization', `Bearer ${userA.token}`)
+      .expect(200);
+    const courses = list.body as IdBody[];
+    expect(courses.find((item) => item.id === courseBody.id)).toBeUndefined();
+
+    await request(httpServer())
+      .get(`/api/course/${courseBody.id}`)
+      .set('Authorization', `Bearer ${userA.token}`)
+      .expect(404);
+
+    await request(httpServer())
+      .get(`/api/roadmap/${roadmapBody.id}`)
+      .set('Authorization', `Bearer ${userA.token}`)
+      .expect(404);
+
+    await request(httpServer())
+      .get(`/api/lesson/${lessonBody.id}`)
+      .set('Authorization', `Bearer ${userA.token}`)
+      .expect(404);
+  });
+
+  it('returns 400 for invalid DTOs', async () => {
+    await request(httpServer())
+      .post('/api/course')
+      .set('Authorization', `Bearer ${userA.token}`)
+      .send({})
+      .expect(400);
+  });
+});

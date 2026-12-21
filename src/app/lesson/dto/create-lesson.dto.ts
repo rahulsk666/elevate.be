@@ -5,6 +5,7 @@ import {
   IsString,
   IsUrl,
   IsUUID,
+  ValidateIf,
 } from 'class-validator';
 import type { lessonType } from '../types/lesson-type.types';
 
@@ -12,8 +13,12 @@ export class CreateLessonDto {
   @IsString()
   title: string;
 
+  @ValidateIf(
+    (lesson: CreateLessonDto) =>
+      (lesson.lessonType ?? 'link') !== 'note' || lesson.url !== undefined,
+  )
   @IsUrl()
-  url: string;
+  url?: string;
 
   @IsString()
   @IsOptional()

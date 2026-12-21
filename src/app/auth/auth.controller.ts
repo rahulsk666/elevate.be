@@ -8,9 +8,6 @@ import { User } from 'src/common/decorators/user.decorator';
 export class AuthController {
   constructor(private readonly authService: AuthService) {}
 
-  @Post('logout')
-  async logout() {}
-
   @Public()
   @Post('google/login')
   handleGoogleLogin(@Body('code') code: string) {

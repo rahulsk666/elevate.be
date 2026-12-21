@@ -12,7 +12,6 @@ import {
 import { CourseService } from './course.service';
 import { CreateCourseDto } from './dto/create-course.dto';
 import { UpdateCourseDto } from './dto/update-course.dto';
-// import { FindParamDto } from './dto/find-param.dto';
 import { User } from 'src/common/decorators/user.decorator';
 import { IdParamDto } from './dto/id-param.dto';
 import { FindCourseTitleDto } from './dto/find-course-title.dto';
@@ -27,18 +26,18 @@ export class CourseController {
   }
 
   @Get('search')
-  findByTitle(@Query() query: FindCourseTitleDto) {
-    return this.courseService.findByTitle(query.title);
+  findByTitle(@Query() query: FindCourseTitleDto, @User('id') userId: string) {
+    return this.courseService.findByTitle(query.title, userId);
   }
 
   @Get()
-  findAll() {
-    return this.courseService.findAll();
+  findAll(@User('id') userId: string) {
+    return this.courseService.findAll(userId);
   }
 
   @Get(':id')
-  findOne(@Param() param: IdParamDto) {
-    return this.courseService.findById(param.id);
+  findOne(@Param() param: IdParamDto, @User('id') userId: string) {
+    return this.courseService.findById(param.id, userId);
   }
 
   @Patch(':id')

@@ -8,6 +8,7 @@ import {
   selectCourseByConditionQuery,
   selectCourseByIdQuery,
   selectCourseByTitleQuery,
+  selectCoursesByOwnerQuery,
 } from '../query/findCourseQuery';
 import { updateCourseQuery } from '../query/updateCourseQuery';
 import { deleteCourseQuery } from '../query/deleteCourseQuery';
@@ -22,9 +23,9 @@ export class CoursePgRepository implements CourseRepository {
     return result.rows[0] as Course;
   }
 
-  async findAll(): Promise<Course[]> {
-    const { query } = selectCourseByConditionQuery();
-    const result = await this.db.runQuery(query);
+  async findAll(userId: string): Promise<Course[]> {
+    const { query, values } = selectCoursesByOwnerQuery(userId);
+    const result = await this.db.runQuery(query, values);
     return result.rows as Course[];
   }
 
@@ -34,8 +35,8 @@ export class CoursePgRepository implements CourseRepository {
     return result.rows as Course[];
   }
 
-  async findByTitle(title: string): Promise<Course[]> {
-    const { query, values } = selectCourseByTitleQuery(title);
+  async findByTitle(title: string, userId: string): Promise<Course[]> {
+    const { query, values } = selectCourseByTitleQuery(title, userId);
     const result = await this.db.runQuery(query, values);
     return result.rows as Course[];
   }

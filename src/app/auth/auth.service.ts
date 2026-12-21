@@ -136,8 +136,6 @@ export class AuthService {
       hashedRefreshToken,
     );
     this.logger.log(`User logged in: ${userId}`);
-    this.logger.log(`Token: ${accessToken}`);
-    this.logger.log(`Refresh Token: ${refreshToken}`);
 
     return {
       user,

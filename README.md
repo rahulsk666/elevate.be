@@ -2,12 +2,13 @@
 
 Backend REST API for the **Elevate** learning platform, built with **NestJS** and **PostgreSQL**.
 
-The service currently covers core modules for authentication, users, courses, roadmaps, and lessons.
+The service covers authentication, users, courses, roadmaps, and lessons. Nest remains the API and auth layer. Supabase is used as Postgres locally and in production.
 
 ## Tech Stack
 
-- **Framework:** NestJS 11 (TypeScript)
-- **Database:** PostgreSQL (via `pg`)
+- **Framework:** NestJS 12 (TypeScript 6)
+- **Runtime:** Node.js 26.15.1
+- **Database:** PostgreSQL via `pg` (local Supabase or hosted Supabase)
 - **Migrations:** Knex
 - **Auth:** JWT access/refresh tokens, Google OAuth, GitHub OAuth
 - **Validation:** `class-validator` + `class-transformer` (global `ValidationPipe`)
@@ -19,49 +20,88 @@ The service currently covers core modules for authentication, users, courses, ro
 src/
   app/
     auth/        # OAuth login, JWT/refresh auth, guards, strategies
-    user/        # User endpoints and data access
+    user/        # Profile endpoints
     course/      # Course CRUD/search
     roadmap/     # Roadmap CRUD + course-roadmap linking
     lesson/      # Lesson CRUD + roadmap-lesson linking
+    health/      # Public health check
   common/        # Shared decorators (@Public, @User)
-  config/        # Environment-based config modules
+  config/        # Environment loading, validation, and config modules
   database/      # PostgreSQL pool service + transaction helper
   main.ts        # App bootstrap
 migrations/      # Knex migration files
 knexfile.ts      # Knex configuration
+supabase/        # Local Supabase CLI project
 ```
 
 ## Prerequisites
 
-- Node.js (LTS recommended)
+- Node.js 26.15.1 (`nvm use`)
 - npm
-- A PostgreSQL database
+- Docker
+- Supabase CLI
+
+## Environment files
+
+The current local `.env` file is the **production** environment and points at hosted Supabase. Keep it gitignored. Do not commit it, print secrets, or run tests against it.
+
+| File | Purpose | Committed |
+| --- | --- | --- |
+| `.env.example` | Dummy keys for local and production | Yes |
+| `.env.local` | Local development secrets | No |
+| `.env.test` | Unit/e2e test secrets | No |
+| `.env` | Production values currently used on this machine | No |
+
+Load order: process env first, then `.env.${NODE_ENV}`, then `.env.local`, then `.env`. Tests load only `.env.test` plus process env.
+
+Copy `.env.example` to `.env.local` for local work.
 
 ## Setup
 
 1. **Install dependencies**
 
    ```bash
+   nvm use
    npm install
    ```
 
-2. **Configure environment variables**
-
-   Create a `.env` file in the project root (see [Environment Variables](#environment-variables)).
-
-3. **Run database migrations**
+2. **Start local Supabase Postgres**
 
    ```bash
-   npm run migrate:latest
+   supabase start
    ```
 
-4. **Start the API (development)**
+   Local database URL:
+
+   ```env
+   DATABASE_URL=postgresql://postgres:postgres@127.0.0.1:54322/postgres
+   DATABASE_SSL=false
+   ```
+
+3. **Configure `.env.local`** using `.env.example`.
+
+4. **Run database migrations** against local Supabase only:
+
+   ```bash
+   NODE_ENV=development npm run migrate:latest
+   ```
+
+5. **Start the API**
 
    ```bash
    npm run start:dev
    ```
 
-By default, the server runs on `http://localhost:3000` (or `PORT` from `.env`).
+By default, the server runs on `http://localhost:3000` (or `PORT` from env).
+
+## Docker
+
+Local Supabase stays on the host. The API container talks to it through `host.docker.internal:54322`.
+
+```bash
+supabase start
+docker compose up --build
+```
 
 ## Environment Variables
 
@@ -72,7 +112,8 @@ NODE_ENV=development
 FRONTEND_URL=http://localhost:5173
 
 # Database
-DATABASE_URL=postgresql://USER:PASSWORD@HOST:5432/DB_NAME
+DATABASE_URL=postgresql://postgres:postgres@127.0.0.1:54322/postgres
+DATABASE_SSL=false
 
 # JWT
 JWT_SECRET=your_jwt_access_secret
@@ -80,12 +121,12 @@ JWT_EXPIRE_IN=1d
 REFRESH_JWT_SECRET=your_jwt_refresh_secret
 REFRESH_JWT_EXPIRE_IN=7d
 
-# Google OAuth (used by src/config/google-oauth.config.ts)
+# Google OAuth
 OAUTH_CLIENT_ID=your_google_client_id
 OAUTH_CLIENT_SECRET=your_google_client_secret
 OAUTH_CALLBACK_URL=your_google_callback_url
 
-# GitHub OAuth (used by src/config/github-oauth.config.ts)
+# GitHub OAuth
 GITHUB_CLIENT_ID=your_github_client_id
 GITHUB_CLIENT_SECRET=your_github_client_secret
 ```
@@ -94,7 +135,9 @@ GITHUB_CLIENT_SECRET=your_github_client_secret
 
 - `FRONTEND_URL` is used as the CORS origin (`credentials: true`).
 - `DATABASE_URL` is used by both the Nest app (`pg` pool) and Knex migrations.
-- `NODE_ENV=production` enables SSL mode for the runtime PostgreSQL pool.
+- `DATABASE_SSL=true` is required for hosted Supabase. Local Supabase uses `DATABASE_SSL=false`.
+- Production Nest/Render should use the hosted Supabase **session pooler** on port `5432`. Do not use the transaction pooler on port `6543` for this persistent API.
+- Production secrets belong in Render/GitHub secrets. Do not commit a production `.env` file.
 - Google/GitHub login endpoints expect an OAuth `code` from the client.
 
 ## Scripts
@@ -111,10 +154,11 @@ npm run build
 
 # Lint / format
 npm run lint
+npm run lint:ci
 npm run format
 
-# Tests (Jest configured)
-npm run test
+# Tests
+npm test
 npm run test:watch
 npm run test:cov
 npm run test:e2e
@@ -122,6 +166,7 @@ npm run test:e2e
 # Database migrations (Knex)
 npm run migrate:make
 npm run migrate:latest
+npm run migrate:latest:test
 npm run migrate:rollback
 ```
 
@@ -129,6 +174,7 @@ npm run migrate:rollback
 
 - **Global API prefix:** `/api`
 - **Swagger UI:** `/swagger` (e.g. `http://localhost:3000/swagger`)
+- **Health:** `GET /api/health`
 
 ### Main route groups
 
@@ -136,12 +182,14 @@ npm run migrate:rollback
 - `POST /api/auth/github/login` — GitHub OAuth code login (public)
 - `POST /api/auth/refresh` — Refresh access/refresh tokens (public + refresh token guard)
 - `POST /api/auth/signout` — Sign out current user (protected)
-- `/api/user` — User endpoints (profile, CRUD operations)
-- `/api/course` — Course endpoints (create/list/search/update/delete)
-- `/api/roadmap` — Roadmap endpoints (create/list/search/update/delete, by course)
-- `/api/lesson` — Lesson endpoints (create/list/search/update/delete, by roadmap)
+- `/api/user` — Profile and patch for the current user
+- `/api/course` — Course endpoints scoped to the current user
+- `/api/roadmap` — Roadmap endpoints scoped to the current user
+- `/api/lesson` — Lesson endpoints scoped to the current user
 
-> Most routes are protected by a global JWT guard. Public routes are explicitly marked with `@Public()`.
+Users can create courses without videos. Lessons are `link`, `pdf`, `repo`, or `note`. Note lessons do not require a URL.
+
+> Most routes are protected by a global JWT guard. Public routes are explicitly marked with `@Public()`. Course, roadmap, and lesson reads are limited to the authenticated owner.
 
 ## Authentication
 
@@ -149,14 +197,21 @@ npm run migrate:rollback
 - Refresh flow uses a bearer refresh token and validates it against a hashed refresh token stored for the user.
 - OAuth login endpoints create a user record on first login (based on email/profile data).
 
-## Development Notes / Current Status
+## CI/CD
 
-This repository is an early-stage MVP backend. A few things to be aware of:
+GitHub Actions:
 
-- Test scripts are configured, but automated tests are not added yet.
-- Knex is used for migrations; runtime queries use raw SQL through `pg`.
-- Environment validation is minimal (no schema validation at startup).
-- Deployment/containerization files (Docker/CI) are not included yet.
+- Pull requests and `develop`/`main` pushes run lint, unit tests, e2e tests, build, and a Docker image build.
+- CI starts Postgres for e2e and never uses the production database.
+- Pushes to `main` run hosted migrations, trigger the Render deploy hook, and hit the production health check.
+
+Required GitHub secrets for production:
+
+- `DATABASE_URL` — hosted Supabase session pooler URL
+- `RENDER_DEPLOY_HOOK_URL`
+- `PRODUCTION_HEALTH_URL` — for example `https://<render-app>/api/health`
+
+`develop` is for PRs/CI. `main` is production.
 
 ## License
 

@@ -42,24 +42,24 @@ export class RoadmapService {
     });
   }
 
-  async findAll() {
-    return await this.roadmapRepo.findAll();
+  async findAll(userId: string) {
+    return await this.roadmapRepo.findAll(userId);
   }
 
-  async findById(id: string) {
+  async findById(id: string, userId: string) {
     const roadmap = await this.roadmapRepo.findById(id);
-    if (!roadmap) {
+    if (!roadmap || roadmap.createdBy !== userId) {
       throw new NotFoundException('Roadmap not found');
     }
     return roadmap;
   }
 
-  async findByCourse(course_id: string) {
-    return await this.roadmapRepo.findByCourse(course_id);
+  async findByCourse(course_id: string, userId: string) {
+    return await this.roadmapRepo.findByCourse(course_id, userId);
   }
 
-  async findByTitle(title: string) {
-    return await this.roadmapRepo.findByTitle(title);
+  async findByTitle(title: string, userId: string) {
+    return await this.roadmapRepo.findByTitle(title, userId);
   }
 
   async update(id: string, updateRoadmapDto: UpdateRoadmapDto, userId: string) {

@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   ForbiddenException,
   Inject,
   Injectable,
@@ -27,12 +28,16 @@ export class LessonService {
   ) {}
   async create(createLessonDto: CreateLessonDto, userId: string) {
     const { roadmap_id, ...createLessonData } = createLessonDto;
+    const lessonType = createLessonData.lessonType ?? 'link';
+    if (lessonType !== 'note' && !createLessonData.url) {
+      throw new BadRequestException('URL is required for this lesson type');
+    }
     return await this.db.runInTransaction(async (client) => {
       const lesson = await this.lessonRepo.create(
         {
           ...createLessonData,
           createdBy: userId,
-          lessonType: createLessonData.lessonType ?? 'link',
+          lessonType,
         },
         client,
       );
@@ -41,23 +46,24 @@ export class LessonService {
     });
   }
 
-  async findAll() {
-    return await this.lessonRepo.findAll();
+  async findAll(userId: string) {
+    return await this.lessonRepo.findAll(userId);
   }
 
-  async findById(id: string) {
+  async findById(id: string, userId: string) {
     const lesson = await this.lessonRepo.findById(id);
-    if (!lesson) {
+    if (!lesson || lesson.createdBy !== userId) {
       throw new NotFoundException('Lesson not found');
     }
+    return lesson;
   }
 
-  async findByRoadmap(roadmap_id: string) {
-    return await this.lessonRepo.findByRoadmap(roadmap_id);
+  async findByRoadmap(roadmap_id: string, userId: string) {
+    return await this.lessonRepo.findByRoadmap(roadmap_id, userId);
   }
 
-  async findByTitle(title: string) {
-    return await this.lessonRepo.findByTitle(title);
+  async findByTitle(title: string, userId: string) {
+    return await this.lessonRepo.findByTitle(title, userId);
   }
 
   async update(id: string, updateLessonDto: UpdateLessonDto, userId: string) {

@@ -13,7 +13,7 @@ export async function up(knex: Knex): Promise<void> {
       status TEXT NOT NULL DEFAULT 'draft'
         CHECK (status IN ('draft','published','archived')),
       created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(), 
-      updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+      updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
       UNIQUE (created_by, title)
       );
     `);

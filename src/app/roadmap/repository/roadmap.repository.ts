@@ -27,14 +27,14 @@ export class roadmapPgRepository implements roadmapRepository {
     return result.rows[0] as Roadmap;
   }
 
-  async findAll(): Promise<Roadmap[]> {
-    const query = selectAllRoadmap();
-    const result = await this.db.runQuery(query);
+  async findAll(userId: string): Promise<Roadmap[]> {
+    const { query, values } = selectAllRoadmap(userId);
+    const result = await this.db.runQuery(query, values);
     return result.rows as Roadmap[];
   }
 
-  async findByTitle(title: string): Promise<Roadmap[]> {
-    const { query, values } = selectRoadmapByTitle(title);
+  async findByTitle(title: string, userId: string): Promise<Roadmap[]> {
+    const { query, values } = selectRoadmapByTitle(title, userId);
     const result = await this.db.runQuery(query, values);
     return (result.rows as Roadmap[]) ?? [];
   }
@@ -45,8 +45,8 @@ export class roadmapPgRepository implements roadmapRepository {
     return result.rows[0] as Roadmap;
   }
 
-  async findByCourse(course_id: string): Promise<Roadmap[]> {
-    const { query, values } = selectRoadmapByCourseId(course_id);
+  async findByCourse(course_id: string, userId: string): Promise<Roadmap[]> {
+    const { query, values } = selectRoadmapByCourseId(course_id, userId);
     const result = await this.db.runQuery(query, values);
     return result.rows as Roadmap[];
   }

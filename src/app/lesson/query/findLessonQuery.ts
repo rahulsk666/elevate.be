@@ -1,5 +1,4 @@
-export function selectAllLessons(): string {
-  return `
+const lessonSelect = `
   SELECT id,
     title,
     description, 
@@ -8,8 +7,17 @@ export function selectAllLessons(): string {
     created_by AS "createdBy",
     created_at AS "createdAt",
     updated_at AS "updatedAt"
-    FROM lessons;
-    `;
+    FROM lessons
+`;
+
+export function selectAllLessons(userId: string): {
+  query: string;
+  values: unknown[];
+} {
+  return {
+    query: `${lessonSelect} WHERE created_by = $1`,
+    values: [userId],
+  };
 }
 
 export function selectLessonById(id: string): {
@@ -17,44 +25,34 @@ export function selectLessonById(id: string): {
   values: unknown[];
 } {
   const query = `
-  SELECT id,
-    title,
-    description, 
-    url,
-    lesson_type AS "lessonType",
-    created_by AS "createdBy",
-    created_at AS "createdAt",
-    updated_at AS "updatedAt"
-    FROM lessons
+  ${lessonSelect}
     WHERE id = $1;
     `;
   const values = [id];
   return { query, values };
 }
 
-export function selectLessonByTitle(title: string): {
+export function selectLessonByTitle(
+  title: string,
+  userId: string,
+): {
   query: string;
   values: unknown[];
 } {
   const query = `
-  SELECT id,
-    title,
-    description,
-    url,
-    lesson_type AS "lessonType",
-    created_by AS "createdBy",
-    created_at AS "createdAt",
-    updated_at AS "updatedAt"
-    FROM lessons
-    WHERE title ILIKE $1;
+  ${lessonSelect}
+    WHERE created_by = $1 AND title ILIKE $2;
     `;
 
-  const titleString = title ? `%${title}%` : null;
-  const values = [titleString];
+  const titleString = title ? `%${title}%` : '%%';
+  const values = [userId, titleString];
   return { query, values };
 }
 
-export function selectLessonByRoadmap(roadmap_id: string): {
+export function selectLessonByRoadmap(
+  roadmap_id: string,
+  userId: string,
+): {
   query: string;
   values: unknown[];
 } {
@@ -70,9 +68,9 @@ export function selectLessonByRoadmap(roadmap_id: string): {
     l.updated_at AS "updatedAt"
     FROM roadmap_lesson rl
     INNER JOIN lessons l ON l.id = rl.lesson_id
-    WHERE rl.roadmap_id = $1
+    WHERE rl.roadmap_id = $1 AND l.created_by = $2
     ORDER BY rl.lesson_order ASC;
     `;
-  const values = [roadmap_id];
+  const values = [roadmap_id, userId];
   return { query, values };
 }

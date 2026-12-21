@@ -25,23 +25,23 @@ export class LessonController {
   }
 
   @Get('search')
-  findByTitle(@Query() query: FindLessonTitleDto) {
-    return this.lessonService.findByTitle(query.title);
+  findByTitle(@Query() query: FindLessonTitleDto, @User('id') userId: string) {
+    return this.lessonService.findByTitle(query.title, userId);
   }
 
   @Get()
-  findAll() {
-    return this.lessonService.findAll();
-  }
-
-  @Get(':id')
-  findOne(@Param() param: FindLessonIdDto) {
-    return this.lessonService.findById(param.id);
+  findAll(@User('id') userId: string) {
+    return this.lessonService.findAll(userId);
   }
 
   @Get('roadmap/:id')
-  findByRoadmap(@Param() param: FindLessonIdDto) {
-    return this.lessonService.findByRoadmap(param.id);
+  findByRoadmap(@Param() param: FindLessonIdDto, @User('id') userId: string) {
+    return this.lessonService.findByRoadmap(param.id, userId);
+  }
+
+  @Get(':id')
+  findOne(@Param() param: FindLessonIdDto, @User('id') userId: string) {
+    return this.lessonService.findById(param.id, userId);
   }
 
   @Patch(':id')

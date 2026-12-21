@@ -28,14 +28,14 @@ export class lessonPgRepository implements lessonRepository {
     return result.rows[0] as Lesson;
   }
 
-  async findAll(): Promise<Lesson[]> {
-    const query = selectAllLessons();
-    const result = await this.db.runQuery(query);
+  async findAll(userId: string): Promise<Lesson[]> {
+    const { query, values } = selectAllLessons(userId);
+    const result = await this.db.runQuery(query, values);
     return result.rows as Lesson[];
   }
 
-  async findByTitle(title: string): Promise<Lesson[]> {
-    const { query, values } = selectLessonByTitle(title);
+  async findByTitle(title: string, userId: string): Promise<Lesson[]> {
+    const { query, values } = selectLessonByTitle(title, userId);
     const result = await this.db.runQuery(query, values);
     return result.rows as Lesson[];
   }
@@ -46,8 +46,8 @@ export class lessonPgRepository implements lessonRepository {
     return result.rows[0] as Lesson;
   }
 
-  async findByRoadmap(roadmap_id: string): Promise<Lesson[]> {
-    const { query, values } = selectLessonByRoadmap(roadmap_id);
+  async findByRoadmap(roadmap_id: string, userId: string): Promise<Lesson[]> {
+    const { query, values } = selectLessonByRoadmap(roadmap_id, userId);
     const result = await this.db.runQuery(query, values);
     return result.rows as Lesson[];
   }

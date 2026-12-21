@@ -6,9 +6,9 @@ export const COURSE_REPOSITORY = 'COURSE_REPOSITORY';
 
 export interface CourseRepository {
   create(course: CreateCourseRecord): Promise<Course>;
-  findAll(): Promise<Course[]>;
+  findAll(userId: string): Promise<Course[]>;
   findByCondition(condition: Record<string, any>): Promise<Course[]>;
-  findByTitle(title: string): Promise<Course[]>;
+  findByTitle(title: string, userId: string): Promise<Course[]>;
   findById(id: string): Promise<Course | null>;
   update(id: string, course: UpdateCourseRecord): Promise<Course>;
   delete(id: string): Promise<boolean>;

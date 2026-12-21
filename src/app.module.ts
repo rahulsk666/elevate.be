@@ -1,17 +1,21 @@
-import { Module, ValidationPipe } from '@nestjs/common';
+import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { UserModule } from './app/user/user.module';
 import { DatabaseModule } from './database/database.module';
 import { AuthModule } from './app/auth/auth.module';
 import databaseConfig from './config/database.config';
-import { APP_PIPE } from '@nestjs/core';
 import { CourseModule } from './app/course/course.module';
 import { RoadmapModule } from './app/roadmap/roadmap.module';
 import { LessonModule } from './app/lesson/lesson.module';
+import { HealthModule } from './app/health/health.module';
 import jwtConfig from './config/jwt.config';
 import googleOauthConfig from './config/google-oauth.config';
 import refreshJwtConfig from './config/refresh-jwt.config';
 import githubOauthConfig from './config/github-oauth.config';
+import { envValidationSchema } from './config/env.validation';
+import { getEnvFilePaths, loadEnv } from './config/load-env';
+
+loadEnv();
 
 @Module({
   imports: [
@@ -24,6 +28,14 @@ import githubOauthConfig from './config/github-oauth.config';
         refreshJwtConfig,
       ],
       isGlobal: true,
+      envFilePath: getEnvFilePaths(),
+      validationSchema: envValidationSchema,
+      validationOptions: {
+        libraryOptions: {
+          abortEarly: false,
+          allowUnknown: true,
+        },
+      },
     }),
     DatabaseModule,
     UserModule,
@@ -31,13 +43,7 @@ import githubOauthConfig from './config/github-oauth.config';
     CourseModule,
     RoadmapModule,
     LessonModule,
-  ],
-  controllers: [],
-  providers: [
-    {
-      provide: APP_PIPE,
-      useClass: ValidationPipe,
-    },
+    HealthModule,
   ],
 })
 export class AppModule {}

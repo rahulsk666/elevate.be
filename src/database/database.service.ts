@@ -12,10 +12,7 @@ export class DatabaseService {
   ) {
     this.pool = new Pool({
       connectionString: dbConfig.dbUrl,
-      ssl:
-        process.env.NODE_ENV === 'production'
-          ? { rejectUnauthorized: false }
-          : false,
+      ssl: dbConfig.ssl ? { rejectUnauthorized: false } : false,
     });
 
     this.pool.on('error', (err) => {

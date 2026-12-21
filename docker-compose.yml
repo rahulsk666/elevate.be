@@ -1,0 +1,13 @@
+services:
+  api:
+    build: .
+    ports:
+      - '3000:3000'
+    env_file:
+      - .env.local
+    environment:
+      NODE_ENV: development
+      DATABASE_URL: postgresql://postgres:postgres@host.docker.internal:54322/postgres
+      DATABASE_SSL: 'false'
+    extra_hosts:
+      - 'host.docker.internal:host-gateway'
