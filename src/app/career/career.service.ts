@@ -10,6 +10,7 @@ import type { ConfigType } from '@nestjs/config';
 import { AiGenerationRepository } from 'src/app/ai/ai-generation.repository';
 import { LLM_PROVIDER, type LlmProvider } from 'src/app/ai/llm-provider';
 import { LearnerService } from 'src/app/learner/learner.service';
+import { UserService } from 'src/app/user/user.service';
 import geminiConfig from 'src/config/gemini.config';
 import {
   buildGapReport,
@@ -32,6 +33,7 @@ export class CareerService {
   constructor(
     private readonly careerRepo: CareerRepository,
     private readonly learner: LearnerService,
+    private readonly users: UserService,
     @Inject(LLM_PROVIDER) private readonly llm: LlmProvider,
     private readonly generations: AiGenerationRepository,
     @Inject(geminiConfig.KEY)
@@ -159,13 +161,23 @@ export class CareerService {
     }
 
     try {
-      const extracted = this.parseExtractedSkills(raw);
-      const skills = mapExtractedSkills(extracted, catalog);
+      const extracted = this.parseResumeExtraction(raw);
+      const skills = mapExtractedSkills(extracted.skills, catalog);
       await this.learner.upsertHaveSkills(
         userId,
         skills.map((skill) => skill.skillId),
       );
-      await this.generations.markSucceeded(generation.id, { skills });
+      if (extracted.bio) {
+        const user = await this.users.findById(userId);
+        if (user && !user.bio?.trim()) {
+          await this.users.updateUser(userId, { bio: extracted.bio });
+        }
+      }
+      await this.generations.markSucceeded(generation.id, {
+        skills,
+        bio: extracted.bio,
+        currentRole: extracted.currentRole,
+      });
       const learnerSkills = await this.learner.getSkills(userId);
       const gapReport = dto.jobTargetId
         ? buildGapReport(
@@ -176,6 +188,8 @@ export class CareerService {
       return {
         generationId: generation.id,
         textPreview: text.slice(0, 500),
+        bio: extracted.bio,
+        currentRole: extracted.currentRole,
         skills,
         learnerSkills,
         gapReport,
@@ -205,10 +219,37 @@ export class CareerService {
 
   private parseExtractedSkills(raw: string): ExtractedSkill[] {
     const parsed = JSON.parse(raw) as { skills?: unknown };
-    if (!Array.isArray(parsed.skills)) {
+    return this.readExtractedSkills(parsed.skills);
+  }
+
+  private parseResumeExtraction(raw: string): {
+    bio: string | null;
+    currentRole: string | null;
+    skills: ExtractedSkill[];
+  } {
+    const parsed = JSON.parse(raw) as {
+      bio?: unknown;
+      currentRole?: unknown;
+      skills?: unknown;
+    };
+    const bio =
+      typeof parsed.bio === 'string' ? parsed.bio.trim().slice(0, 1000) : '';
+    const currentRole =
+      typeof parsed.currentRole === 'string'
+        ? parsed.currentRole.trim().slice(0, 120)
+        : '';
+    return {
+      bio: bio || null,
+      currentRole: currentRole || null,
+      skills: this.readExtractedSkills(parsed.skills),
+    };
+  }
+
+  private readExtractedSkills(value: unknown): ExtractedSkill[] {
+    if (!Array.isArray(value)) {
       throw new Error('skills missing');
     }
-    return parsed.skills.map((item) => {
+    return value.map((item) => {
       if (!item || typeof item !== 'object') {
         throw new Error('invalid skill');
       }

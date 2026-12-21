@@ -56,8 +56,8 @@ describe('Phase 3 schema (e2e)', () => {
     }
 
     const skills = await db('skills').select('slug').orderBy('slug');
-    expect(skills.map((row: { slug: string }) => row.slug).sort()).toEqual(
-      [...CANONICAL_SLUGS].sort(),
+    expect(skills.map((row: { slug: string }) => row.slug)).toEqual(
+      expect.arrayContaining(CANONICAL_SLUGS),
     );
   });
 

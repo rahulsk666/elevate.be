@@ -29,6 +29,38 @@ describe('LearnerService', () => {
     );
   });
 
+  it('creates a new catalog skill from a custom name', async () => {
+    const skill = {
+      id: 'skill-react',
+      slug: 'react',
+      name: 'React',
+      category: null,
+    };
+    db.runQuery
+      .mockResolvedValueOnce({ rows: [] })
+      .mockResolvedValueOnce({ rows: [skill] });
+
+    await expect(service.createSkill({ name: ' React ' })).resolves.toEqual(
+      skill,
+    );
+    expect(db.runQuery).toHaveBeenCalledTimes(2);
+  });
+
+  it('returns an existing skill instead of creating a duplicate', async () => {
+    const skill = {
+      id: 'skill-react',
+      slug: 'react',
+      name: 'React',
+      category: null,
+    };
+    db.runQuery.mockResolvedValueOnce({ rows: [skill] });
+
+    await expect(service.createSkill({ name: ' React ' })).resolves.toEqual(
+      skill,
+    );
+    expect(db.runQuery).toHaveBeenCalledTimes(1);
+  });
+
   it('rejects unknown skill ids', async () => {
     db.runQuery.mockResolvedValue({ rows: [] });
     await expect(

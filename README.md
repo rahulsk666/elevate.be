@@ -137,7 +137,7 @@ GITHUB_CLIENT_SECRET=your_github_client_secret
 
 # Gemini
 GEMINI_API_KEY=
-GEMINI_MODEL=gemini-2.5-flash-lite
+GEMINI_MODEL=gemini-3.5-flash-lite
 GEMINI_EMBEDDING_MODEL=gemini-embedding-001
 ```
 
@@ -202,7 +202,7 @@ npm run migrate:rollback
 - `POST /api/planner/generate` and `POST /api/planner/confirm`
 - `POST /api/suggestions/courses`
 - `POST /api/career/targets`, `GET /api/career/targets`, `GET /api/career/targets/:id`
-- `POST /api/career/resume` — multipart PDF resume parse and skill mapping
+- `POST /api/career/resume` — multipart PDF resume parse, bio extraction, and skill mapping
 - `POST /api/search` and `POST /api/search/reindex`
 - `POST /api/tutor/ask`
 

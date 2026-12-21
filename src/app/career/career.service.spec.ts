@@ -15,16 +15,21 @@ describe('CareerService', () => {
     getSkills: jest.fn(),
     upsertHaveSkills: jest.fn(),
   };
+  const users = {
+    findById: jest.fn(),
+    updateUser: jest.fn(),
+  };
   const llm = { generateJson: jest.fn() };
   const generations = {
     createPending: jest.fn(),
     markSucceeded: jest.fn(),
     markFailed: jest.fn(),
   };
-  const config = { apiKey: 'test-key', model: 'gemini-2.5-flash-lite' };
+  const config = { apiKey: 'test-key', model: 'gemini-3.5-flash-lite' };
   const service = new CareerService(
     careerRepo as never,
     learner as never,
+    users as never,
     llm,
     generations as never,
     config,
@@ -57,6 +62,8 @@ describe('CareerService', () => {
       { skillId: 'skill-nest', proficiency: 'have' },
     ]);
     generations.createPending.mockResolvedValue({ id: 'gen-c1' });
+    users.findById.mockResolvedValue({ id: 'user-1', bio: null });
+    users.updateUser.mockResolvedValue({ id: 'user-1' });
   });
 
   it('maps extracted JD skills onto the catalog and returns a gap report', async () => {
@@ -104,6 +111,8 @@ describe('CareerService', () => {
     );
     llm.generateJson.mockResolvedValue(
       JSON.stringify({
+        bio: 'Backend engineer focused on NestJS APIs.',
+        currentRole: 'Backend Engineer',
         skills: [
           { slug: 'nestjs', requirement: 'must' },
           { slug: 'typescript', requirement: 'must' },
@@ -145,6 +154,11 @@ describe('CareerService', () => {
       'skill-nest',
       'skill-ts',
     ]);
+    expect(users.updateUser).toHaveBeenCalledWith('user-1', {
+      bio: 'Backend engineer focused on NestJS APIs.',
+    });
+    expect(result.bio).toBe('Backend engineer focused on NestJS APIs.');
+    expect(result.currentRole).toBe('Backend Engineer');
     expect(result.skills.map((skill) => skill.slug)).toEqual([
       'nestjs',
       'typescript',

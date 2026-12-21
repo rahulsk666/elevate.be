@@ -1,6 +1,7 @@
-import { Body, Controller, Get, Put } from '@nestjs/common';
+import { Body, Controller, Get, Post, Put } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { User } from 'src/common/decorators/user.decorator';
+import { CreateSkillDto } from './dto/create-skill.dto';
 import { UpsertLearnerProfileDto } from './dto/upsert-learner-profile.dto';
 import { UpsertLearnerSkillsDto } from './dto/upsert-learner-skills.dto';
 import { LearnerService } from './learner.service';
@@ -15,6 +16,12 @@ export class LearnerController {
   @ApiOperation({ summary: 'List the canonical skill catalog' })
   listSkills() {
     return this.learnerService.listSkills();
+  }
+
+  @Post('skills')
+  @ApiOperation({ summary: 'Add a skill to the catalog' })
+  createSkill(@Body() dto: CreateSkillDto) {
+    return this.learnerService.createSkill(dto);
   }
 
   @Get('learner/profile')
