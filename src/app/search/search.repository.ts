@@ -57,7 +57,7 @@ export class SearchRepository {
         INNER JOIN lessons l ON l.id = dc.lesson_id
         WHERE dc.user_id = $1
           AND dc.embedding IS NOT NULL
-        ORDER BY dc.embedding <=> $2::extensions.vector
+        ORDER BY dc.embedding OPERATOR(extensions.<=>) $2::extensions.vector
         LIMIT $3
       `,
       [userId, toVectorLiteral(embedding), limit],
