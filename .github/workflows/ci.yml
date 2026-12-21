@@ -70,7 +70,14 @@ jobs:
         with:
           node-version: 26.15.1
           cache: npm
-      - run: npm ci
+      # NODE_ENV=production makes npm ci omit devDependencies, including ts-node.
+      - run: npm ci --include=dev
+      - name: Check production database secret
+        run: |
+          if [ -z "$DATABASE_URL" ]; then
+            echo "DATABASE_URL is not set"
+            exit 1
+          fi
       - run: npm run migrate:latest
       - name: Trigger Render deploy
         env:
