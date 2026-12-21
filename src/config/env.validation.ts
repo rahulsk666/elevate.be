@@ -19,4 +19,6 @@ export const envValidationSchema = Joi.object({
   OAUTH_CALLBACK_URL: Joi.string().allow('').optional(),
   GITHUB_CLIENT_ID: Joi.string().allow('').optional(),
   GITHUB_CLIENT_SECRET: Joi.string().allow('').optional(),
+  GEMINI_API_KEY: Joi.string().allow('').optional(),
+  GEMINI_MODEL: Joi.string().allow('').optional(),
 }).unknown(true);

@@ -39,6 +39,8 @@ jobs:
       OAUTH_CALLBACK_URL: http://localhost:3001/api/auth/google/callback
       GITHUB_CLIENT_ID: test_github_client_id
       GITHUB_CLIENT_SECRET: test_github_client_secret
+      GEMINI_API_KEY: test_gemini_key
+      GEMINI_MODEL: gemini-2.5-flash-lite
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

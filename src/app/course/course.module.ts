@@ -12,5 +12,6 @@ import { DatabaseModule } from 'src/database/database.module';
     CourseService,
     { provide: COURSE_REPOSITORY, useClass: CoursePgRepository },
   ],
+  exports: [COURSE_REPOSITORY],
 })
 export class CourseModule {}

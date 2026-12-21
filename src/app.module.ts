@@ -9,7 +9,9 @@ import { RoadmapModule } from './app/roadmap/roadmap.module';
 import { LessonModule } from './app/lesson/lesson.module';
 import { HealthModule } from './app/health/health.module';
 import { LearnerModule } from './app/learner/learner.module';
+import { PlannerModule } from './app/planner/planner.module';
 import jwtConfig from './config/jwt.config';
+import geminiConfig from './config/gemini.config';
 import googleOauthConfig from './config/google-oauth.config';
 import refreshJwtConfig from './config/refresh-jwt.config';
 import githubOauthConfig from './config/github-oauth.config';
@@ -27,6 +29,7 @@ loadEnv();
         githubOauthConfig,
         jwtConfig,
         refreshJwtConfig,
+        geminiConfig,
       ],
       isGlobal: true,
       envFilePath: getEnvFilePaths(),
@@ -46,6 +49,7 @@ loadEnv();
     LessonModule,
     HealthModule,
     LearnerModule,
+    PlannerModule,
   ],
 })
 export class AppModule {}

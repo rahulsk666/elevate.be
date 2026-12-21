@@ -13,13 +13,17 @@ import {
 import { updateCourseQuery } from '../query/updateCourseQuery';
 import { deleteCourseQuery } from '../query/deleteCourseQuery';
 import { UpdateCourseRecord } from '../types/update-course-record.types';
+import { PoolClient } from 'pg';
 
 @Injectable()
 export class CoursePgRepository implements CourseRepository {
   constructor(private readonly db: DatabaseService) {}
-  async create(course: CreateCourseRecord): Promise<Course> {
+  async create(
+    course: CreateCourseRecord,
+    client?: PoolClient,
+  ): Promise<Course> {
     const { query, values } = createCourseQuery(course);
-    const result = await this.db.runQuery(query, values);
+    const result = await this.db.runQuery(query, values, client);
     return result.rows[0] as Course;
   }
 

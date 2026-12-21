@@ -5,9 +5,29 @@ import request from 'supertest';
 import { App } from 'supertest/types';
 import { AppModule } from '../src/app.module';
 import { AuthService } from '../src/app/auth/auth.service';
+import { LLM_PROVIDER } from '../src/app/ai/llm-provider';
 import { DatabaseService } from '../src/database/database.service';
 
 type IdBody = { id: string; title?: string; lessonType?: string };
+
+const plannerDraft = {
+  course: {
+    title: 'Generated Nest Course',
+    description: 'A generated plan',
+  },
+  roadmaps: [
+    {
+      title: 'Week 1',
+      lessons: [
+        {
+          title: 'Read providers',
+          lessonType: 'note',
+          description: 'Study Nest providers',
+        },
+      ],
+    },
+  ],
+};
 
 describe('Elevate API (e2e)', () => {
   let app: INestApplication;
@@ -43,6 +63,10 @@ describe('Elevate API (e2e)', () => {
         githubLogin: jest.fn().mockResolvedValue({ ok: true }),
         refreshToken: jest.fn(),
         signOut: jest.fn(),
+      })
+      .overrideProvider(LLM_PROVIDER)
+      .useValue({
+        generateJson: jest.fn().mockResolvedValue(JSON.stringify(plannerDraft)),
       })
       .compile();
 
@@ -274,6 +298,106 @@ describe('Elevate API (e2e)', () => {
       ]),
     );
     expect(skillsB.body).toEqual([]);
+  });
+
+  it('generates a planner preview without writing course rows', async () => {
+    const before = await db.runQuery<{ count: string }>(
+      'SELECT COUNT(*)::text AS count FROM courses',
+    );
+
+    const generated = await request(httpServer())
+      .post('/api/planner/generate')
+      .set('Authorization', `Bearer ${userA.token}`)
+      .send({ goal: 'Learn NestJS' })
+      .expect(201);
+    const body = generated.body as {
+      generationId: string;
+      status: string;
+      draft: { course: { title: string } };
+    };
+
+    expect(body.status).toBe('succeeded');
+    expect(body.draft.course.title).toBe('Generated Nest Course');
+
+    const after = await db.runQuery<{ count: string }>(
+      'SELECT COUNT(*)::text AS count FROM courses',
+    );
+    expect(after.rows[0].count).toBe(before.rows[0].count);
+  });
+
+  it('stores invalid planner JSON as failed', async () => {
+    const llm = app.get<{ generateJson: jest.Mock }>(LLM_PROVIDER);
+    llm.generateJson.mockResolvedValueOnce('{"course":{}}');
+
+    await request(httpServer())
+      .post('/api/planner/generate')
+      .set('Authorization', `Bearer ${userA.token}`)
+      .send({ goal: 'Broken plan' })
+      .expect(422);
+
+    const failed = await db.runQuery<{ status: string }>(
+      `SELECT status FROM ai_generations WHERE user_id = $1 ORDER BY created_at DESC LIMIT 1`,
+      [userA.id],
+    );
+    expect(failed.rows[0].status).toBe('failed');
+  });
+
+  it('confirms a planner draft and stays idempotent', async () => {
+    const generated = await request(httpServer())
+      .post('/api/planner/generate')
+      .set('Authorization', `Bearer ${userA.token}`)
+      .send({ goal: 'Confirm NestJS' })
+      .expect(201);
+    const generationId = (generated.body as { generationId: string })
+      .generationId;
+
+    const confirmed = await request(httpServer())
+      .post('/api/planner/confirm')
+      .set('Authorization', `Bearer ${userA.token}`)
+      .send({ generationId, draft: plannerDraft })
+      .expect(201);
+    const confirmedBody = confirmed.body as {
+      courseId: string;
+      status: string;
+    };
+    expect(confirmedBody.status).toBe('confirmed');
+
+    const course = await request(httpServer())
+      .get(`/api/course/${confirmedBody.courseId}`)
+      .set('Authorization', `Bearer ${userA.token}`)
+      .expect(200);
+    expect((course.body as IdBody).title).toBe('Generated Nest Course');
+
+    const again = await request(httpServer())
+      .post('/api/planner/confirm')
+      .set('Authorization', `Bearer ${userA.token}`)
+      .send({ generationId, draft: plannerDraft })
+      .expect(201);
+    expect((again.body as { courseId: string }).courseId).toBe(
+      confirmedBody.courseId,
+    );
+  });
+
+  it('prevents user B from confirming user A planner generation', async () => {
+    const generated = await request(httpServer())
+      .post('/api/planner/generate')
+      .set('Authorization', `Bearer ${userA.token}`)
+      .send({ goal: 'Private plan' })
+      .expect(201);
+    const generationId = (generated.body as { generationId: string })
+      .generationId;
+
+    await request(httpServer())
+      .post('/api/planner/confirm')
+      .set('Authorization', `Bearer ${userB.token}`)
+      .send({
+        generationId,
+        draft: {
+          ...plannerDraft,
+          course: { ...plannerDraft.course, title: 'Stolen Course' },
+        },
+      })
+      .expect(404);
   });
 
   it('returns 400 for invalid DTOs', async () => {

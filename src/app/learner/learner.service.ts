@@ -47,6 +47,17 @@ export class LearnerService {
     return profile;
   }
 
+  async getProfileOrNull(userId: string): Promise<LearnerProfile | null> {
+    try {
+      return await this.getProfile(userId);
+    } catch (error) {
+      if (error instanceof NotFoundException) {
+        return null;
+      }
+      throw error;
+    }
+  }
+
   async upsertProfile(
     userId: string,
     dto: UpsertLearnerProfileDto,

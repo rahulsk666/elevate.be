@@ -7,5 +7,6 @@ import { LearnerService } from './learner.service';
   imports: [DatabaseModule],
   controllers: [LearnerController],
   providers: [LearnerService],
+  exports: [LearnerService],
 })
 export class LearnerModule {}

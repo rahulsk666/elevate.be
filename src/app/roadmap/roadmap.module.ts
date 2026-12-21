@@ -15,5 +15,6 @@ import { courseRoadmapPGRepository } from './repository/course_roadmap.repositor
     { provide: ROADMAP_REPOSITOTY, useClass: roadmapPgRepository },
     { provide: COURSE_ROADMAP_REPOSITOTY, useClass: courseRoadmapPGRepository },
   ],
+  exports: [ROADMAP_REPOSITOTY, COURSE_ROADMAP_REPOSITOTY],
 })
 export class RoadmapModule {}

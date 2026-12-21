@@ -15,5 +15,6 @@ import { roadmapLessonPGRepository } from './repository/roadmap_lesson.repositor
     { provide: LESSON_REPOSITORY, useClass: lessonPgRepository },
     { provide: ROADMAP_LESSON_REPOSITORY, useClass: roadmapLessonPGRepository },
   ],
+  exports: [LESSON_REPOSITORY, ROADMAP_LESSON_REPOSITORY],
 })
 export class LessonModule {}
