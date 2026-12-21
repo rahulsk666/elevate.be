@@ -1,0 +1,22 @@
+import { Module } from '@nestjs/common';
+import { ConfigModule } from '@nestjs/config';
+import { AiModule } from 'src/app/ai/ai.module';
+import { LearnerModule } from 'src/app/learner/learner.module';
+import geminiConfig from 'src/config/gemini.config';
+import { DatabaseModule } from 'src/database/database.module';
+import { CareerController } from './career.controller';
+import { CareerRepository } from './career.repository';
+import { CareerService } from './career.service';
+
+@Module({
+  imports: [
+    DatabaseModule,
+    AiModule,
+    LearnerModule,
+    ConfigModule.forFeature(geminiConfig),
+  ],
+  controllers: [CareerController],
+  providers: [CareerService, CareerRepository],
+  exports: [CareerService],
+})
+export class CareerModule {}
