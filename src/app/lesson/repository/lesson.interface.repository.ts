@@ -11,6 +11,7 @@ export interface lessonRepository {
   findByTitle(title: string, userId: string): Promise<Lesson[]>;
   findById(id: string): Promise<Lesson | null>;
   findByRoadmap(roadmap_id: string, userId: string): Promise<Lesson[]>;
+  findByRoadmapId(roadmap_id: string): Promise<Lesson[]>;
   update(id: string, lesson: UpdateLessonRecord): Promise<Lesson>;
   delete(id: string): Promise<boolean>;
 }

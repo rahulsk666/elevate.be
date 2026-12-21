@@ -11,6 +11,7 @@ export interface roadmapRepository {
   findByTitle(title: string, userId: string): Promise<Roadmap[]>;
   findById(id: string): Promise<Roadmap | null>;
   findByCourse(course_id: string, userId: string): Promise<Roadmap[]>;
+  findByCourseId(course_id: string): Promise<Roadmap[]>;
   update(id: string, roadmap: UpdateRoadmapRecord): Promise<Roadmap>;
   delete(id: string): Promise<boolean>;
 }

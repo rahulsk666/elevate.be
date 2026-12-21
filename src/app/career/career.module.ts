@@ -7,6 +7,7 @@ import { DatabaseModule } from 'src/database/database.module';
 import { CareerController } from './career.controller';
 import { CareerRepository } from './career.repository';
 import { CareerService } from './career.service';
+import { PdfResumeParser, RESUME_PARSER } from './resume.parser';
 
 @Module({
   imports: [
@@ -16,7 +17,12 @@ import { CareerService } from './career.service';
     ConfigModule.forFeature(geminiConfig),
   ],
   controllers: [CareerController],
-  providers: [CareerService, CareerRepository],
+  providers: [
+    CareerService,
+    CareerRepository,
+    PdfResumeParser,
+    { provide: RESUME_PARSER, useExisting: PdfResumeParser },
+  ],
   exports: [CareerService],
 })
 export class CareerModule {}

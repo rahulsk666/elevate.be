@@ -10,10 +10,19 @@ describe('RoadmapService', () => {
   };
   const courseRoadmapRepo = { link: jest.fn() };
   const db = { runInTransaction: jest.fn() };
+  const courseService = {
+    findById: jest.fn().mockResolvedValue({ id: 'course-1' }),
+  };
+  const courseAccess = {
+    requireReadableCourse: jest.fn(),
+    requireReadableRoadmap: jest.fn(),
+  };
   const service = new RoadmapService(
     roadmapRepo as never,
     courseRoadmapRepo as never,
     db as never,
+    courseService as never,
+    courseAccess as never,
   );
 
   beforeEach(() => {

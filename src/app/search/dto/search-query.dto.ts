@@ -1,3 +1,4 @@
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
 import {
   IsInt,
@@ -9,10 +10,12 @@ import {
 } from 'class-validator';
 
 export class SearchQueryDto {
+  @ApiProperty({ example: 'dependency injection' })
   @IsString()
   @IsNotEmpty()
   query: string;
 
+  @ApiPropertyOptional({ minimum: 1, maximum: 50, default: 10 })
   @Type(() => Number)
   @IsInt()
   @Min(1)

@@ -1,10 +1,13 @@
 import {
+  BadRequestException,
   ForbiddenException,
   Inject,
   Injectable,
   InternalServerErrorException,
   NotFoundException,
 } from '@nestjs/common';
+import { CourseService } from 'src/app/course/course.service';
+import { CourseAccessService } from 'src/app/enrollment/course-access.service';
 import { CreateRoadmapDto } from './dto/create-roadmap.dto';
 import { UpdateRoadmapDto } from './dto/update-roadmap.dto';
 import {
@@ -25,9 +28,12 @@ export class RoadmapService {
     @Inject(COURSE_ROADMAP_REPOSITOTY)
     private readonly courseRoadmapRepo: courseRoadmapRepository,
     private readonly db: DatabaseService,
+    private readonly courseService: CourseService,
+    private readonly courseAccess: CourseAccessService,
   ) {}
   async create(createRoadmapDto: CreateRoadmapDto, userId: string) {
     const { course_id, ...roadmapData } = createRoadmapDto;
+    await this.courseService.findById(course_id, userId);
     return await this.db.runInTransaction(async (client) => {
       const roadmap = await this.roadmapRepo.create(
         {
@@ -54,8 +60,18 @@ export class RoadmapService {
     return roadmap;
   }
 
+  async findReadableById(id: string, userId: string) {
+    const roadmap = await this.roadmapRepo.findById(id);
+    if (!roadmap) {
+      throw new NotFoundException('Roadmap not found');
+    }
+    await this.courseAccess.requireReadableRoadmap(id, userId);
+    return roadmap;
+  }
+
   async findByCourse(course_id: string, userId: string) {
-    return await this.roadmapRepo.findByCourse(course_id, userId);
+    await this.courseAccess.requireReadableCourse(course_id, userId);
+    return await this.roadmapRepo.findByCourseId(course_id);
   }
 
   async findByTitle(title: string, userId: string) {
@@ -87,6 +103,29 @@ export class RoadmapService {
 
     if (!deleted) {
       throw new InternalServerErrorException('Failed to delete roadmap');
+    }
+  }
+
+  async reorder(courseId: string, roadmapIds: string[], userId: string) {
+    await this.courseService.findById(courseId, userId);
+    const existing = await this.courseRoadmapRepo.listRoadmapIds(courseId);
+    this.assertSameIds(existing, roadmapIds, 'roadmap');
+    await this.courseRoadmapRepo.reorder(courseId, roadmapIds);
+    return this.roadmapRepo.findByCourse(courseId, userId);
+  }
+
+  private assertSameIds(existing: string[], incoming: string[], label: string) {
+    if (existing.length !== incoming.length) {
+      throw new BadRequestException(
+        `Reorder must include every ${label} in the parent`,
+      );
+    }
+    const existingSet = new Set(existing);
+    if (incoming.some((id) => !existingSet.has(id))) {
+      throw new BadRequestException(`Reorder contains an unknown ${label} id`);
+    }
+    if (new Set(incoming).size !== incoming.length) {
+      throw new BadRequestException(`Reorder contains duplicate ${label} ids`);
     }
   }
 }

@@ -8,6 +8,7 @@ import {
   selectAllLessons,
   selectLessonById,
   selectLessonByRoadmap,
+  selectLessonsByRoadmapId,
   selectLessonByTitle,
 } from '../query/findLessonQuery';
 import { UpdateLessonRecord } from '../types/update-lesson-record.ts';
@@ -48,6 +49,12 @@ export class lessonPgRepository implements lessonRepository {
 
   async findByRoadmap(roadmap_id: string, userId: string): Promise<Lesson[]> {
     const { query, values } = selectLessonByRoadmap(roadmap_id, userId);
+    const result = await this.db.runQuery(query, values);
+    return result.rows as Lesson[];
+  }
+
+  async findByRoadmapId(roadmap_id: string): Promise<Lesson[]> {
+    const { query, values } = selectLessonsByRoadmapId(roadmap_id);
     const result = await this.db.runQuery(query, values);
     return result.rows as Lesson[];
   }

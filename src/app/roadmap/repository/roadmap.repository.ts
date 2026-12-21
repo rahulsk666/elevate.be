@@ -7,6 +7,7 @@ import { CreateRoadmapRecord } from '../types/create-roadmap-record.types';
 import {
   selectAllRoadmap,
   selectRoadmapByCourseId,
+  selectRoadmapsByCourseId,
   selectRoadmapById,
   selectRoadmapByTitle,
 } from '../query/findRoadmapQuery';
@@ -47,6 +48,12 @@ export class roadmapPgRepository implements roadmapRepository {
 
   async findByCourse(course_id: string, userId: string): Promise<Roadmap[]> {
     const { query, values } = selectRoadmapByCourseId(course_id, userId);
+    const result = await this.db.runQuery(query, values);
+    return result.rows as Roadmap[];
+  }
+
+  async findByCourseId(course_id: string): Promise<Roadmap[]> {
+    const { query, values } = selectRoadmapsByCourseId(course_id);
     const result = await this.db.runQuery(query, values);
     return result.rows as Roadmap[];
   }
