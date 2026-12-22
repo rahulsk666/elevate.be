@@ -22,6 +22,9 @@ export const envValidationSchema = Joi.object({
   GEMINI_API_KEY: Joi.string().allow('').optional(),
   GEMINI_MODEL: Joi.string().allow('').optional(),
   GEMINI_EMBEDDING_MODEL: Joi.string().allow('').optional(),
-  MAIL_FUNCTION_URL: Joi.string().allow('').optional(),
-  MAIL_FUNCTION_SECRET: Joi.string().allow('').optional(),
+  SMTP_HOST: Joi.string().allow('').optional(),
+  SMTP_PORT: Joi.number().optional(),
+  SMTP_USER: Joi.string().allow('').optional(),
+  SMTP_PASS: Joi.string().allow('').optional(),
+  MAIL_FROM: Joi.string().allow('').optional(),
 }).unknown(true);

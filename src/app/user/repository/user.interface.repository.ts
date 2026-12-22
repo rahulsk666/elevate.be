@@ -14,6 +14,7 @@ export interface UserRepository {
   findByUsername(username: string): Promise<User | null>;
   findPasswordUserByEmail(email: string): Promise<PasswordUser | null>;
   findPasswordUserByUsername(username: string): Promise<PasswordUser | null>;
+  findPasswordUserById(id: string): Promise<PasswordUser | null>;
   update(id: string, user: UpdateUserDto): Promise<User>;
   markEmailVerified(id: string): Promise<User>;
   updatePasswordHash(id: string, passwordHash: string): Promise<User>;

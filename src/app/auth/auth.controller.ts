@@ -4,12 +4,14 @@ import { AuthService } from './auth.service';
 import { Public } from 'src/common/decorators/public.decorator';
 import { RefreshJwtAuthGuard } from './guards/refresh-jwt-auth/refresh-jwt-auth.guard';
 import { User } from 'src/common/decorators/user.decorator';
-import { RegisterDto } from './dto/register.dto';
+import { SignupDto } from './dto/signup.dto';
 import { PasswordLoginDto } from './dto/password-login.dto';
 import { VerifyEmailDto } from './dto/verify-email.dto';
-import { ResendOtpDto } from './dto/resend-otp.dto';
+import { ResendVerificationDto } from './dto/resend-verification.dto';
 import { ForgotPasswordDto } from './dto/forgot-password.dto';
 import { ResetPasswordDto } from './dto/reset-password.dto';
+import { SetPasswordDto } from './dto/set-password.dto';
+import { AuthThrottleGuard } from './guards/auth-throttle.guard';
 
 @ApiTags('auth')
 @Controller('auth')
@@ -33,37 +35,40 @@ export class AuthController {
   }
 
   @Public()
-  @Post('register')
+  @UseGuards(AuthThrottleGuard)
+  @Post('signup')
   @ApiOperation({
-    summary: 'Register with username, email, and password',
+    summary: 'Sign up with name, email, username, and password',
     description:
-      'Creates an unverified account and emails a 6-digit verification code. Tokens are issued only after the email is verified.',
+      'Creates an unverified account and emails a verification link. Tokens are issued only after the email is verified.',
   })
-  register(@Body() dto: RegisterDto) {
-    return this.authService.register(dto);
+  signup(@Body() dto: SignupDto) {
+    return this.authService.signup(dto);
   }
 
   @Public()
   @Post('verify-email')
   @HttpCode(200)
   @ApiOperation({
-    summary: 'Verify a password account email with an OTP',
+    summary: 'Verify a password account email with a token',
   })
   verifyEmail(@Body() dto: VerifyEmailDto) {
     return this.authService.verifyEmail(dto);
   }
 
   @Public()
-  @Post('resend-otp')
+  @UseGuards(AuthThrottleGuard)
+  @Post('resend-verification')
   @HttpCode(200)
   @ApiOperation({
-    summary: 'Resend an email verification OTP',
+    summary: 'Resend an email verification link',
   })
-  resendOtp(@Body() dto: ResendOtpDto) {
-    return this.authService.resendOtp(dto);
+  resendVerification(@Body() dto: ResendVerificationDto) {
+    return this.authService.resendVerification(dto);
   }
 
   @Public()
+  @UseGuards(AuthThrottleGuard)
   @Post('login')
   @HttpCode(200)
   @ApiOperation({
@@ -74,10 +79,11 @@ export class AuthController {
   }
 
   @Public()
+  @UseGuards(AuthThrottleGuard)
   @Post('forgot-password')
   @HttpCode(200)
   @ApiOperation({
-    summary: 'Request a password reset OTP',
+    summary: 'Request a password reset link',
   })
   forgotPassword(@Body() dto: ForgotPasswordDto) {
     return this.authService.forgotPassword(dto);
@@ -87,10 +93,18 @@ export class AuthController {
   @Post('reset-password')
   @HttpCode(200)
   @ApiOperation({
-    summary: 'Reset a password with an OTP',
+    summary: 'Reset a password with a token',
   })
   resetPassword(@Body() dto: ResetPasswordDto) {
     return this.authService.resetPassword(dto);
+  }
+
+  @Post('password')
+  @HttpCode(200)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Set or change the current user password' })
+  setPassword(@User('id') userId: string, @Body() dto: SetPasswordDto) {
+    return this.authService.setPassword(userId, dto);
   }
 
   @Public()

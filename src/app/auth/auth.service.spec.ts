@@ -1,12 +1,14 @@
 import {
+  BadRequestException,
   ConflictException,
   ForbiddenException,
   Logger,
   UnauthorizedException,
 } from '@nestjs/common';
 import * as argon2 from 'argon2';
+import { createHash } from 'crypto';
 import { AuthService } from './auth.service';
-import { EmailOtpRecord } from './otp/email-otp.types';
+import { AuthTokenRecord } from './tokens/auth-token.types';
 
 describe('AuthService', () => {
   const userService = {
@@ -17,6 +19,7 @@ describe('AuthService', () => {
     createPasswordUser: jest.fn(),
     findPasswordUserByEmail: jest.fn(),
     findPasswordUserByIdentifier: jest.fn(),
+    findPasswordUserById: jest.fn(),
     markEmailVerified: jest.fn(),
     updatePasswordHash: jest.fn(),
   };
@@ -29,15 +32,17 @@ describe('AuthService', () => {
     callback_url: 'http://localhost',
   };
   const githubClientConfig = { client_id: 'id', client_secret: 'secret' };
-  const otpRepo = {
-    findLatest: jest.fn(),
-    findLatestActive: jest.fn(),
-    consumeActive: jest.fn(),
+  const mail = { frontendUrl: 'http://localhost:5173' };
+  const tokenRepo = {
+    findValidByHash: jest.fn(),
+    invalidateActive: jest.fn(),
     create: jest.fn(),
-    incrementAttempts: jest.fn(),
-    consume: jest.fn(),
+    markUsed: jest.fn(),
   };
-  const mailSender = { sendOtpEmail: jest.fn() };
+  const mailSender = {
+    sendVerificationEmail: jest.fn(),
+    sendPasswordResetEmail: jest.fn(),
+  };
 
   const service = new AuthService(
     userService as never,
@@ -46,20 +51,22 @@ describe('AuthService', () => {
     refreshTokenConfig as never,
     googleClientConfig,
     githubClientConfig,
-    otpRepo as never,
+    mail,
+    tokenRepo as never,
     mailSender,
   );
 
   beforeEach(() => {
     jest.clearAllMocks();
-    jwtService.signAsync.mockImplementation((_payload, options) =>
-      Promise.resolve(options ? 'refresh-token' : 'access-token'),
-    );
+    jwtService.signAsync
+      .mockResolvedValueOnce('access-token')
+      .mockResolvedValueOnce('refresh-token');
     userService.updateHashedRefreshToken.mockResolvedValue({ id: 'user-1' });
-    otpRepo.findLatest.mockResolvedValue(null);
-    otpRepo.consumeActive.mockResolvedValue(undefined);
-    otpRepo.create.mockResolvedValue({});
-    mailSender.sendOtpEmail.mockResolvedValue(undefined);
+    tokenRepo.invalidateActive.mockResolvedValue(undefined);
+    tokenRepo.create.mockResolvedValue({});
+    tokenRepo.markUsed.mockResolvedValue(undefined);
+    mailSender.sendVerificationEmail.mockResolvedValue(undefined);
+    mailSender.sendPasswordResetEmail.mockResolvedValue(undefined);
   });
 
   it('does not log access or refresh tokens on login', async () => {
@@ -82,13 +89,14 @@ describe('AuthService', () => {
     );
   });
 
-  it('registers an unverified user and emails a verification OTP', async () => {
+  it('signs up an unverified user and emails a verification link', async () => {
     userService.createPasswordUser.mockResolvedValue({
       id: 'user-1',
       email: 'ada@example.com',
     });
 
-    const result = await service.register({
+    const result = await service.signup({
+      name: 'Ada Lovelace',
       username: 'Ada_Lovelace',
       email: 'Ada@Example.com',
       password: 'correct-horse',
@@ -98,35 +106,36 @@ describe('AuthService', () => {
       expect.objectContaining({
         username: 'ada_lovelace',
         email: 'ada@example.com',
-        name: 'ada_lovelace',
+        name: 'Ada Lovelace',
       }),
     );
-    expect(mailSender.sendOtpEmail).toHaveBeenCalledWith(
-      expect.objectContaining({
-        to: 'ada@example.com',
-        purpose: 'verify_email',
-      }),
-    );
+    expect(mailSender.sendVerificationEmail).toHaveBeenCalledTimes(1);
+    const verificationCalls = mailSender.sendVerificationEmail.mock
+      .calls as Array<[{ to: string; url: string }]>;
+    const verificationMail = verificationCalls[0][0];
+    expect(verificationMail.to).toBe('ada@example.com');
+    expect(verificationMail.url).toContain('/verify-email?token=');
     expect(result).toEqual({
-      message: 'Verification code sent',
+      message: 'Check your email to verify your account',
       email: 'ada@example.com',
     });
     expect(result).not.toHaveProperty('accessToken');
   });
 
-  it('returns conflict when register hits an existing email or username', async () => {
+  it('returns conflict when signup hits an existing email', async () => {
     userService.createPasswordUser.mockRejectedValue(
-      new ConflictException('Email or username is already registered'),
+      new ConflictException('Email already registered'),
     );
 
     await expect(
-      service.register({
+      service.signup({
+        name: 'Ada Lovelace',
         username: 'ada_lovelace',
         email: 'ada@example.com',
         password: 'correct-horse',
       }),
     ).rejects.toBeInstanceOf(ConflictException);
-    expect(mailSender.sendOtpEmail).not.toHaveBeenCalled();
+    expect(mailSender.sendVerificationEmail).not.toHaveBeenCalled();
   });
 
   it('logs in with a verified username or email', async () => {
@@ -196,99 +205,99 @@ describe('AuthService', () => {
         identifier: 'ada@example.com',
         password: 'correct-horse',
       }),
-    ).rejects.toEqual(new UnauthorizedException('Invalid credentials'));
+    ).rejects.toEqual(
+      new UnauthorizedException('Email/username or password is incorrect'),
+    );
   });
 
-  it('verifies email with a valid OTP and issues tokens', async () => {
-    const otp = '123456';
-    userService.findPasswordUserByEmail.mockResolvedValue({
-      id: 'user-1',
-      email: 'ada@example.com',
-    });
-    otpRepo.findLatestActive.mockResolvedValue(
-      activeOtp(await argon2.hash(otp), 'verify_email'),
+  it('verifies email with a valid token', async () => {
+    const token = 'a'.repeat(64);
+    tokenRepo.findValidByHash.mockResolvedValue(
+      activeToken(hashToken(token), 'email_verify'),
     );
     userService.markEmailVerified.mockResolvedValue({ id: 'user-1' });
 
-    await expect(
-      service.verifyEmail({ email: 'ada@example.com', otp }),
-    ).resolves.toEqual(
-      expect.objectContaining({
-        accessToken: 'access-token',
-        refreshToken: 'refresh-token',
-      }),
-    );
+    await expect(service.verifyEmail({ token })).resolves.toEqual({
+      message: 'Email verified',
+    });
     expect(userService.markEmailVerified).toHaveBeenCalledWith('user-1');
-    expect(otpRepo.consume).toHaveBeenCalled();
+    expect(tokenRepo.markUsed).toHaveBeenCalled();
+  });
+
+  it('rejects an expired verification token', async () => {
+    tokenRepo.findValidByHash.mockResolvedValue({
+      ...activeToken('hash', 'email_verify'),
+      expiresAt: new Date(Date.now() - 1000),
+    });
+
+    await expect(
+      service.verifyEmail({ token: 'a'.repeat(64) }),
+    ).rejects.toBeInstanceOf(BadRequestException);
   });
 
   it('returns a generic resend response for unknown emails', async () => {
     userService.findPasswordUserByEmail.mockResolvedValue(null);
 
     await expect(
-      service.resendOtp({ email: 'missing@example.com' }),
+      service.resendVerification({ email: 'missing@example.com' }),
     ).resolves.toEqual({
-      message: 'If an account exists, a verification code was sent',
+      message: 'If an account exists, a verification email was sent',
     });
-    expect(mailSender.sendOtpEmail).not.toHaveBeenCalled();
+    expect(mailSender.sendVerificationEmail).not.toHaveBeenCalled();
   });
 
-  it('returns a generic forgot-password response and skips OAuth-only accounts', async () => {
-    userService.findPasswordUserByIdentifier.mockResolvedValue({
+  it('returns a generic forgot-password response and emails known accounts', async () => {
+    userService.findPasswordUserByEmail.mockResolvedValue({
       id: 'user-1',
       email: 'ada@example.com',
-      passwordHash: null,
-      emailVerifiedAt: new Date(),
     });
 
     await expect(
-      service.forgotPassword({ identifier: 'ada@example.com' }),
+      service.forgotPassword({ email: 'ada@example.com' }),
     ).resolves.toEqual({
-      message: 'If an account exists, a reset code was sent',
+      message: 'If an account exists, a reset email was sent',
     });
-    expect(mailSender.sendOtpEmail).not.toHaveBeenCalled();
+    expect(mailSender.sendPasswordResetEmail).toHaveBeenCalled();
   });
 
-  it('resets a password, consumes the OTP, and clears the refresh token', async () => {
-    const otp = '654321';
-    userService.findPasswordUserByIdentifier.mockResolvedValue({
-      id: 'user-1',
-      email: 'ada@example.com',
-      passwordHash: await argon2.hash('old-password'),
-      emailVerifiedAt: new Date(),
-    });
-    otpRepo.findLatestActive.mockResolvedValue(
-      activeOtp(await argon2.hash(otp), 'reset_password'),
+  it('resets a password, consumes the token, and marks the email verified', async () => {
+    const token = 'b'.repeat(64);
+    tokenRepo.findValidByHash.mockResolvedValue(
+      activeToken(hashToken(token), 'password_reset'),
     );
     userService.updatePasswordHash.mockResolvedValue({ id: 'user-1' });
+    userService.markEmailVerified.mockResolvedValue({ id: 'user-1' });
 
     await expect(
       service.resetPassword({
-        identifier: 'ada@example.com',
-        otp,
-        newPassword: 'new-correct-horse',
+        token,
+        password: 'new-correct-horse',
       }),
     ).resolves.toEqual({ message: 'Password updated' });
     expect(userService.updatePasswordHash).toHaveBeenCalledWith(
       'user-1',
       expect.any(String),
     );
-    expect(otpRepo.consume).toHaveBeenCalled();
+    expect(userService.markEmailVerified).toHaveBeenCalledWith('user-1');
+    expect(tokenRepo.markUsed).toHaveBeenCalled();
   });
 });
 
-function activeOtp(
-  codeHash: string,
-  purpose: EmailOtpRecord['purpose'],
-): EmailOtpRecord {
+function hashToken(token: string): string {
+  return createHash('sha256').update(token).digest('hex');
+}
+
+function activeToken(
+  tokenHash: string,
+  purpose: AuthTokenRecord['purpose'],
+): AuthTokenRecord {
   return {
-    id: 'otp-1',
+    id: 'token-1',
     userId: 'user-1',
     purpose,
-    codeHash,
+    tokenHash,
     expiresAt: new Date(Date.now() + 60_000),
-    attemptCount: 0,
-    consumedAt: null,
+    usedAt: null,
     createdAt: new Date(),
   };
 }

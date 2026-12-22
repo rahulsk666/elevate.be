@@ -144,7 +144,7 @@ describe('Elevate API (e2e)', () => {
     jwtService = app.get(JwtService);
 
     await db.runQuery(
-      'TRUNCATE email_otps, course_enrollments, quiz_attempts, quiz_questions, quizzes, document_chunks, lesson_progress, ai_generations, job_target_skills, job_targets, learner_skills, learner_profiles, roadmap_lesson, course_roadmap, lessons, roadmaps, courses, users CASCADE',
+      'TRUNCATE auth_tokens, course_enrollments, quiz_attempts, quiz_questions, quizzes, document_chunks, lesson_progress, ai_generations, job_target_skills, job_targets, learner_skills, learner_profiles, roadmap_lesson, course_roadmap, lessons, roadmaps, courses, users CASCADE',
     );
     await db.runQuery(
       `DELETE FROM skills WHERE slug NOT IN ('typescript', 'nestjs', 'postgresql', 'rest-apis', 'system-design', 'testing', 'docker', 'git')`,

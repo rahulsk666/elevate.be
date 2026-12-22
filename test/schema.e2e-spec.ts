@@ -166,7 +166,7 @@ describe('Password auth schema (e2e)', () => {
     return Boolean(result.rows[0]?.exists);
   }
 
-  it('adds password login columns and the email OTP table', async () => {
+  it('adds password login columns and the auth token table', async () => {
     await db.migrate.latest();
 
     await expect(columnExists('users', 'username')).resolves.toBe(true);
@@ -174,21 +174,24 @@ describe('Password auth schema (e2e)', () => {
     await expect(columnExists('users', 'email_verified_at')).resolves.toBe(
       true,
     );
-    await expect(tableExists('email_otps')).resolves.toBe(true);
+    await expect(tableExists('auth_tokens')).resolves.toBe(true);
   });
 
   it('rolls password auth schema back without dropping users', async () => {
     await db.migrate.latest();
 
-    while (await tableExists('email_otps')) {
+    while (
+      (await tableExists('auth_tokens')) ||
+      (await columnExists('users', 'username'))
+    ) {
       await db.migrate.down();
     }
 
-    await expect(tableExists('email_otps')).resolves.toBe(false);
+    await expect(tableExists('auth_tokens')).resolves.toBe(false);
     await expect(columnExists('users', 'username')).resolves.toBe(false);
     await expect(tableExists('users')).resolves.toBe(true);
 
     await db.migrate.latest();
-    await expect(tableExists('email_otps')).resolves.toBe(true);
+    await expect(tableExists('auth_tokens')).resolves.toBe(true);
   });
 });

@@ -6,7 +6,7 @@ import { AppModule } from '../src/app.module';
 import { LLM_PROVIDER } from '../src/app/ai/llm-provider';
 import {
   MAIL_SENDER,
-  SendOtpEmailInput,
+  SendLinkEmailInput,
 } from '../src/app/auth/mail/mail-sender';
 import { DatabaseService } from '../src/database/database.service';
 
@@ -19,20 +19,24 @@ type TokenBody = {
 describe('Password auth (e2e)', () => {
   let app: INestApplication;
   let db: DatabaseService;
-  const sentMail: SendOtpEmailInput[] = [];
+  const sentMail: Array<SendLinkEmailInput & { purpose: string }> = [];
 
   function httpServer(): App {
     return app.getHttpServer() as App;
   }
 
-  function latestOtp(purpose: SendOtpEmailInput['purpose']): string {
+  function latestToken(purpose: string): string {
     const match = [...sentMail]
       .reverse()
       .find((item) => item.purpose === purpose);
     if (!match) {
       throw new Error(`No ${purpose} email was sent`);
     }
-    return match.otp;
+    const token = new URL(match.url).searchParams.get('token');
+    if (!token) {
+      throw new Error(`No token in ${purpose} email`);
+    }
+    return token;
   }
 
   beforeAll(async () => {
@@ -41,8 +45,12 @@ describe('Password auth (e2e)', () => {
     })
       .overrideProvider(MAIL_SENDER)
       .useValue({
-        sendOtpEmail: (input: SendOtpEmailInput) => {
-          sentMail.push(input);
+        sendVerificationEmail: (input: SendLinkEmailInput) => {
+          sentMail.push({ ...input, purpose: 'email_verify' });
+          return Promise.resolve();
+        },
+        sendPasswordResetEmail: (input: SendLinkEmailInput) => {
+          sentMail.push({ ...input, purpose: 'password_reset' });
           return Promise.resolve();
         },
       })
@@ -64,7 +72,7 @@ describe('Password auth (e2e)', () => {
 
     db = app.get(DatabaseService);
     await db.runQuery(
-      'TRUNCATE email_otps, course_enrollments, quiz_attempts, quiz_questions, quizzes, document_chunks, lesson_progress, ai_generations, job_target_skills, job_targets, learner_skills, learner_profiles, roadmap_lesson, course_roadmap, lessons, roadmaps, courses, users CASCADE',
+      'TRUNCATE auth_tokens, course_enrollments, quiz_attempts, quiz_questions, quizzes, document_chunks, lesson_progress, ai_generations, job_target_skills, job_targets, learner_skills, learner_profiles, roadmap_lesson, course_roadmap, lessons, roadmaps, courses, users CASCADE',
     );
   });
 
@@ -72,22 +80,22 @@ describe('Password auth (e2e)', () => {
     await app.close();
   });
 
-  it('registers, blocks login until email verification, then logs in by username or email', async () => {
-    const register = await request(httpServer())
-      .post('/api/auth/register')
+  it('signs up, blocks login until email verification, then logs in by username or email', async () => {
+    const signup = await request(httpServer())
+      .post('/api/auth/signup')
       .send({
+        name: 'Ada Lovelace',
         username: 'ada_lovelace',
         email: 'ada@example.com',
         password: 'correct-horse',
-        name: 'Ada Lovelace',
       })
       .expect(201);
 
-    expect(register.body).toEqual({
-      message: 'Verification code sent',
+    expect(signup.body).toEqual({
+      message: 'Check your email to verify your account',
       email: 'ada@example.com',
     });
-    expect(register.body).not.toHaveProperty('accessToken');
+    expect(signup.body).not.toHaveProperty('accessToken');
 
     await request(httpServer())
       .post('/api/auth/login')
@@ -96,7 +104,7 @@ describe('Password auth (e2e)', () => {
 
     await request(httpServer())
       .post('/api/auth/verify-email')
-      .send({ email: 'ada@example.com', otp: latestOtp('verify_email') })
+      .send({ token: latestToken('email_verify') })
       .expect(200);
 
     const usernameLogin = await request(httpServer())
@@ -114,10 +122,11 @@ describe('Password auth (e2e)', () => {
       .expect(200);
   });
 
-  it('rejects a duplicate registration', async () => {
+  it('rejects a duplicate signup', async () => {
     await request(httpServer())
-      .post('/api/auth/register')
+      .post('/api/auth/signup')
       .send({
+        name: 'Ada Lovelace',
         username: 'ada_lovelace',
         email: 'ada@example.com',
         password: 'correct-horse',
@@ -128,16 +137,15 @@ describe('Password auth (e2e)', () => {
   it('resets a verified password account and rejects the old password', async () => {
     await request(httpServer())
       .post('/api/auth/forgot-password')
-      .send({ identifier: 'ada_lovelace' })
+      .send({ email: 'ada@example.com' })
       .expect(200)
-      .expect({ message: 'If an account exists, a reset code was sent' });
+      .expect({ message: 'If an account exists, a reset email was sent' });
 
     await request(httpServer())
       .post('/api/auth/reset-password')
       .send({
-        identifier: 'ada@example.com',
-        otp: latestOtp('reset_password'),
-        newPassword: 'new-correct-horse',
+        token: latestToken('password_reset'),
+        password: 'new-correct-horse',
       })
       .expect(200)
       .expect({ message: 'Password updated' });
@@ -157,9 +165,9 @@ describe('Password auth (e2e)', () => {
     const before = sentMail.length;
     await request(httpServer())
       .post('/api/auth/forgot-password')
-      .send({ identifier: 'missing@example.com' })
+      .send({ email: 'missing@example.com' })
       .expect(200)
-      .expect({ message: 'If an account exists, a reset code was sent' });
+      .expect({ message: 'If an account exists, a reset email was sent' });
     expect(sentMail.length).toBe(before);
   });
 });

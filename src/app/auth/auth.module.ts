@@ -15,9 +15,10 @@ import { HttpModule } from '@nestjs/axios';
 import githubOauthConfig from 'src/config/github-oauth.config';
 import mailConfig from 'src/config/mail.config';
 import { DatabaseModule } from 'src/database/database.module';
-import { EmailOtpRepository } from './otp/email-otp.repository';
+import { AuthTokenRepository } from './tokens/auth-token.repository';
 import { MAIL_SENDER } from './mail/mail-sender';
-import { EdgeMailSender } from './mail/edge-mail.sender';
+import { SmtpMailSender } from './mail/smtp-mail.sender';
+import { AuthThrottleGuard } from './guards/auth-throttle.guard';
 
 @Module({
   imports: [
@@ -34,11 +35,12 @@ import { EdgeMailSender } from './mail/edge-mail.sender';
   controllers: [AuthController],
   providers: [
     AuthService,
-    EmailOtpRepository,
-    EdgeMailSender,
+    AuthTokenRepository,
+    SmtpMailSender,
+    AuthThrottleGuard,
     {
       provide: MAIL_SENDER,
-      useExisting: EdgeMailSender,
+      useExisting: SmtpMailSender,
     },
     JwtStrategy,
     {

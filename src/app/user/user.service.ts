@@ -63,6 +63,10 @@ export class UserService {
     return this.userRepo.findPasswordUserByEmail(email);
   }
 
+  async findPasswordUserById(id: string): Promise<PasswordUser | null> {
+    return this.userRepo.findPasswordUserById(id);
+  }
+
   async updateUser(id: string, updateUserDto: UpdateUserDto): Promise<User> {
     const dto = { ...updateUserDto };
     if (dto.username) {

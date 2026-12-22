@@ -64,7 +64,7 @@ Production hosts are being set up: API on Render, frontend on Vercel, Postgres o
 | 9 Public catalog and enrollment | Done | Catalog, enroll/unenroll, enrolled read/progress |
 | 10 Dashboard analytics | Done | Dashboard aggregates and quiz suggestions |
 | 11 Resume skill gap | Done | PDF resume parse, learner skill write, job-target list/get |
-| Password login | Done | Username/email/password, OTP verify/reset, Edge Function SMTP mail |
+| Password login | Done | Username/email/password, email-link verify/reset, Brevo SMTP mail |
 
 ## Current API surface
 
@@ -80,12 +80,10 @@ Production hosts are being set up: API on Render, frontend on Vercel, Postgres o
 - `POST /api/career/resume` multipart PDF parse; mapped skills written to `learner_skills`
 - Owner-scoped search, hybrid search, and cited tutor
 - Swagger at `/swagger` outside production, with JWT bearer auth
-- `POST /api/auth/register`, `POST /api/auth/verify-email`, `POST /api/auth/resend-otp`, `POST /api/auth/login`
-- `POST /api/auth/forgot-password` and `POST /api/auth/reset-password`
-- OTP mail is sent by the `send-otp-email` Edge Function over Google SMTP
+- `POST /api/auth/signup`, `POST /api/auth/verify-email`, `POST /api/auth/resend-verification`, `POST /api/auth/login`
+- `POST /api/auth/forgot-password`, `POST /api/auth/reset-password`, and `POST /api/auth/password`
+- Verification and reset mail is sent from Nest through Brevo SMTP
 
 ## Next action
 
-Password login APIs are implemented: username/email/password register and login, email OTP verification, forgot-password reset, and OTP mail through a Supabase Edge Function with Google SMTP. Live Gmail delivery still needs function secrets. Host configuration and release stay blocked until Render, Vercel, GitHub secrets, and live URLs are available.
-
-Frontend work in `elevate.fe` remains out of scope until asked.
+Password login APIs use name/email/username/password signup, email-link verification, forgot-password reset, and Brevo SMTP. Live mail still needs `SMTP_USER`, `SMTP_PASS`, and a verified `MAIL_FROM`. Host configuration and release stay blocked until Render, Vercel, GitHub secrets, and live URLs are available.

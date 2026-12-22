@@ -103,6 +103,14 @@ export class UserPgRepository implements UserRepository {
     return row;
   }
 
+  async findPasswordUserById(id: string): Promise<PasswordUser | null> {
+    const { query, values } = selectPasswordUserByConditionQuery('id', id);
+    const result = await this.db.runQuery<PasswordUser>(query, values);
+    const row = result.rows[0];
+    if (!row) return null;
+    return row;
+  }
+
   async update(id: string, user: UpdateUserDto): Promise<User> {
     const { query, values } = updateUserQuery(id, user);
     try {

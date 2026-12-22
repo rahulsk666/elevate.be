@@ -19,7 +19,7 @@ The service covers authentication, users, courses, roadmaps, lessons, planner, s
 ```text
 src/
   app/
-    auth/        # OAuth, password login, OTP verify/reset, JWT/refresh auth
+    auth/        # OAuth, password login, email-link verify/reset, JWT/refresh auth
     user/        # Profile endpoints
     course/      # Course CRUD/search
     roadmap/     # Roadmap CRUD + course-roadmap linking
@@ -140,9 +140,12 @@ GEMINI_API_KEY=
 GEMINI_MODEL=gemini-3.5-flash-lite
 GEMINI_EMBEDDING_MODEL=gemini-embedding-001
 
-# OTP mail
-MAIL_FUNCTION_URL=http://127.0.0.1:54321/functions/v1/send-otp-email
-MAIL_FUNCTION_SECRET=replace_with_mail_function_secret
+# Mail (Brevo SMTP)
+SMTP_HOST=smtp-relay.brevo.com
+SMTP_PORT=587
+SMTP_USER=your_brevo_smtp_login
+SMTP_PASS=your_brevo_smtp_key
+MAIL_FROM=Elevate <noreply@example.com>
 ```
 
 ### Notes
@@ -155,9 +158,11 @@ MAIL_FUNCTION_SECRET=replace_with_mail_function_secret
 - Production `FRONTEND_URL` is the Vercel origin, for example `https://<vercel-app>`.
 - Production `OAUTH_CALLBACK_URL` must match the frontend Google redirect URI, for example `https://<vercel-app>/auth/google/callback`.
 - Google/GitHub login endpoints expect an OAuth `code` from the client.
-- Password register, verification, and reset emails are sent by the `send-otp-email` Edge Function. Nest calls that function with `MAIL_FUNCTION_URL` and `MAIL_FUNCTION_SECRET`. Gmail SMTP credentials stay in Supabase function secrets, not in the Nest `.env`.
-- Hosted Edge Functions block outbound ports `25` and `587`, so Google SMTP uses `smtp.gmail.com` on port `465` with a Gmail app password.
-- Serve the function locally with `supabase functions serve send-otp-email --env-file supabase/functions/.env`. Copy `supabase/functions/.env.example` to `supabase/functions/.env` and keep that file gitignored.
+- Password signup, verification, and reset emails are sent from Nest through Brevo SMTP using `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, and `MAIL_FROM`.
+- `SMTP_USER` is the Brevo SMTP login. `SMTP_PASS` is a Brevo SMTP key, not an API key or account password.
+- `MAIL_FROM` must be a sender address already verified in Brevo.
+- Nest connects to `smtp-relay.brevo.com` on port `587` with STARTTLS.
+- Verification links expire in 24 hours. Reset links expire in 1 hour.
 - Enable the `vector` extension on hosted Supabase before the Phase 6 migration if `CREATE EXTENSION vector` is blocked.
 
 ## Scripts
@@ -200,12 +205,13 @@ npm run migrate:rollback
 
 - `POST /api/auth/google/login` — Google OAuth code login (public)
 - `POST /api/auth/github/login` — GitHub OAuth code login (public)
-- `POST /api/auth/register` — username/email/password signup; emails a verification OTP and does not issue tokens
-- `POST /api/auth/verify-email` — verify the signup OTP and issue tokens
-- `POST /api/auth/resend-otp` — resend a verification OTP
+- `POST /api/auth/signup` — name/email/username/password signup; emails a verification link and does not issue tokens
+- `POST /api/auth/verify-email` — verify the signup link token and issue tokens
+- `POST /api/auth/resend-verification` — resend a verification link
 - `POST /api/auth/login` — username or email plus password login
-- `POST /api/auth/forgot-password` — request a password reset OTP
-- `POST /api/auth/reset-password` — set a new password with the reset OTP
+- `POST /api/auth/forgot-password` — request a password reset link
+- `POST /api/auth/reset-password` — set a new password with the reset token
+- `POST /api/auth/password` — set or change the current user password
 - `POST /api/auth/refresh` — Refresh access/refresh tokens (public + refresh token guard)
 - `POST /api/auth/signout` — Sign out current user (protected)
 - `/api/user` — Profile and patch for the current user
@@ -234,8 +240,8 @@ Users can create courses without videos. Lessons are `link`, `pdf`, `repo`, `not
 - Protected endpoints require an `Authorization: Bearer <access_token>` header.
 - Refresh flow uses a bearer refresh token and validates it against a hashed refresh token stored for the user.
 - OAuth login endpoints create a user record on first login (based on email/profile data). OAuth emails are treated as verified.
-- Password accounts register with username, email, and password, then verify the email with a 6-digit OTP before login.
-- Forgot password sends a reset OTP only for verified accounts that already have a password. OAuth-only accounts are not given a password through this flow.
+- Password accounts sign up with name, username, email, and password, then verify the email with a link before login.
+- Forgot password sends a reset link only for verified accounts that already have a password. OAuth-only accounts can set a password while signed in.
 
 ## CI/CD
 

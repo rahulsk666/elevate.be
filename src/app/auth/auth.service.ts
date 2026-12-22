@@ -4,6 +4,7 @@ import {
   UnauthorizedException,
   Logger,
   ForbiddenException,
+  BadRequestException,
   ServiceUnavailableException,
 } from '@nestjs/common';
 import { UserService } from '../user/user.service';
@@ -12,7 +13,7 @@ import { jwtPayload } from '../../types/jwtPayload.types';
 import refreshJwtConfig from '../../config/refresh-jwt.config';
 import type { ConfigType } from '@nestjs/config';
 import * as argon2 from 'argon2';
-import { randomInt } from 'crypto';
+import { createHash, randomBytes } from 'crypto';
 import { OAuth2Client } from 'google-auth-library';
 import googleOauthConfig from 'src/config/google-oauth.config';
 import { SocialUser } from 'src/types/user.types';
@@ -24,22 +25,26 @@ import {
   GithubProfile,
   GithubTokenResponse,
 } from 'src/types/github.types';
-import { RegisterDto } from './dto/register.dto';
+import mailConfig from 'src/config/mail.config';
+import { SignupDto } from './dto/signup.dto';
 import { PasswordLoginDto } from './dto/password-login.dto';
 import { VerifyEmailDto } from './dto/verify-email.dto';
-import { ResendOtpDto } from './dto/resend-otp.dto';
+import { ResendVerificationDto } from './dto/resend-verification.dto';
 import { ForgotPasswordDto } from './dto/forgot-password.dto';
 import { ResetPasswordDto } from './dto/reset-password.dto';
-import { EmailOtpRepository } from './otp/email-otp.repository';
-import { OtpPurpose } from './otp/email-otp.types';
+import { SetPasswordDto } from './dto/set-password.dto';
+import { AuthTokenRepository } from './tokens/auth-token.repository';
+import { AuthTokenPurpose } from './tokens/auth-token.types';
 import { MAIL_SENDER, type MailSender } from './mail/mail-sender';
 
-const OTP_TTL_MS = 10 * 60 * 1000;
-const OTP_COOLDOWN_MS = 60 * 1000;
-const OTP_MAX_ATTEMPTS = 5;
-const VERIFY_EMAIL_MESSAGE = 'Verification code sent';
-const RESEND_OTP_MESSAGE = 'If an account exists, a verification code was sent';
-const FORGOT_PASSWORD_MESSAGE = 'If an account exists, a reset code was sent';
+const VERIFY_TTL_MS = 24 * 60 * 60 * 1000;
+const RESET_TTL_MS = 60 * 60 * 1000;
+const SIGNUP_MESSAGE = 'Check your email to verify your account';
+const RESEND_MESSAGE = 'If an account exists, a verification email was sent';
+const FORGOT_PASSWORD_MESSAGE = 'If an account exists, a reset email was sent';
+const INVALID_CREDENTIALS = 'Email/username or password is incorrect';
+const UNVERIFIED_EMAIL = 'Verify your email before logging in';
+const INVALID_LINK = 'This link is invalid or expired';
 
 @Injectable()
 export class AuthService {
@@ -55,7 +60,9 @@ export class AuthService {
     private readonly googleClientConfig: ConfigType<typeof googleOauthConfig>,
     @Inject(githubOauthConfig.KEY)
     private readonly githubClientConfig: ConfigType<typeof githubOauthConfig>,
-    private readonly otpRepo: EmailOtpRepository,
+    @Inject(mailConfig.KEY)
+    private readonly mail: ConfigType<typeof mailConfig>,
+    private readonly tokenRepo: AuthTokenRepository,
     @Inject(MAIL_SENDER)
     private readonly mailSender: MailSender,
   ) {
@@ -146,7 +153,12 @@ export class AuthService {
   async ValidateUser(socialUser: SocialUser) {
     const email = socialUser.email.trim().toLowerCase();
     const user = await this.userService.findByEmail(email);
-    if (user) return user;
+    if (user) {
+      if (!user.emailVerified) {
+        return this.userService.markEmailVerified(String(user.id));
+      }
+      return user;
+    }
     this.logger.log(`User logged in with social: ${email}`);
     return this.userService.create({
       ...socialUser,
@@ -154,42 +166,33 @@ export class AuthService {
     });
   }
 
-  async register(dto: RegisterDto) {
+  async signup(dto: SignupDto) {
     const username = dto.username.trim().toLowerCase();
     const email = dto.email.trim().toLowerCase();
     const passwordHash = await argon2.hash(dto.password);
     const user = await this.userService.createPasswordUser({
-      name: dto.name?.trim() || username,
+      name: dto.name.trim(),
       email,
       username,
       passwordHash,
     });
-    await this.issueOtp(String(user.id), email, 'verify_email');
-    return { message: VERIFY_EMAIL_MESSAGE, email };
+    await this.issueLink(String(user.id), email, 'email_verify');
+    return { message: SIGNUP_MESSAGE, email };
   }
 
   async verifyEmail(dto: VerifyEmailDto) {
-    const email = dto.email.trim().toLowerCase();
-    const user = await this.userService.findPasswordUserByEmail(email);
-    if (!user) {
-      throw new UnauthorizedException('Invalid verification code');
-    }
-    await this.consumeValidOtp(user.id, 'verify_email', dto.otp, {
-      invalidMessage: 'Invalid verification code',
-    });
-    await this.userService.markEmailVerified(user.id);
-    return this.login(user.id);
+    const record = await this.consumeValidToken(dto.token, 'email_verify');
+    await this.userService.markEmailVerified(record.userId);
+    return { message: 'Email verified' };
   }
 
-  async resendOtp(dto: ResendOtpDto) {
+  async resendVerification(dto: ResendVerificationDto) {
     const email = dto.email.trim().toLowerCase();
     const user = await this.userService.findPasswordUserByEmail(email);
     if (user?.passwordHash && !user.emailVerifiedAt) {
-      await this.issueOtp(user.id, email, 'verify_email', {
-        skipOnCooldown: true,
-      });
+      await this.issueLink(user.id, email, 'email_verify');
     }
-    return { message: RESEND_OTP_MESSAGE };
+    return { message: RESEND_MESSAGE };
   }
 
   async loginWithPassword(dto: PasswordLoginDto) {
@@ -197,42 +200,55 @@ export class AuthService {
     const user =
       await this.userService.findPasswordUserByIdentifier(identifier);
     if (!user?.passwordHash) {
-      throw new UnauthorizedException('Invalid credentials');
+      throw new UnauthorizedException(INVALID_CREDENTIALS);
     }
     const matches = await argon2.verify(user.passwordHash, dto.password);
     if (!matches) {
-      throw new UnauthorizedException('Invalid credentials');
+      throw new UnauthorizedException(INVALID_CREDENTIALS);
     }
     if (!user.emailVerifiedAt) {
-      throw new ForbiddenException('Email not verified');
+      throw new ForbiddenException(UNVERIFIED_EMAIL);
     }
     return this.login(user.id);
   }
 
   async forgotPassword(dto: ForgotPasswordDto) {
-    const identifier = dto.identifier.trim().toLowerCase();
-    const user =
-      await this.userService.findPasswordUserByIdentifier(identifier);
-    if (user?.passwordHash && user.emailVerifiedAt) {
-      await this.issueOtp(user.id, user.email, 'reset_password', {
-        skipOnCooldown: true,
-      });
+    const email = dto.email.trim().toLowerCase();
+    const user = await this.userService.findPasswordUserByEmail(email);
+    if (user) {
+      await this.issueLink(user.id, user.email, 'password_reset');
     }
     return { message: FORGOT_PASSWORD_MESSAGE };
   }
 
   async resetPassword(dto: ResetPasswordDto) {
-    const identifier = dto.identifier.trim().toLowerCase();
-    const user =
-      await this.userService.findPasswordUserByIdentifier(identifier);
-    if (!user?.passwordHash) {
-      throw new UnauthorizedException('Invalid reset code');
+    const record = await this.consumeValidToken(dto.token, 'password_reset');
+    const passwordHash = await argon2.hash(dto.password);
+    await this.userService.updatePasswordHash(record.userId, passwordHash);
+    await this.userService.markEmailVerified(record.userId);
+    await this.tokenRepo.invalidateActive(record.userId, 'password_reset');
+    return { message: 'Password updated' };
+  }
+
+  async setPassword(userId: string, dto: SetPasswordDto) {
+    const user = await this.userService.findPasswordUserById(userId);
+    if (!user) {
+      throw new UnauthorizedException(INVALID_CREDENTIALS);
     }
-    await this.consumeValidOtp(user.id, 'reset_password', dto.otp, {
-      invalidMessage: 'Invalid reset code',
-    });
-    const passwordHash = await argon2.hash(dto.newPassword);
-    await this.userService.updatePasswordHash(user.id, passwordHash);
+    if (user.passwordHash) {
+      if (!dto.currentPassword) {
+        throw new BadRequestException('Current password is required');
+      }
+      const matches = await argon2.verify(
+        user.passwordHash,
+        dto.currentPassword,
+      );
+      if (!matches) {
+        throw new UnauthorizedException(INVALID_CREDENTIALS);
+      }
+    }
+    const passwordHash = await argon2.hash(dto.password);
+    await this.userService.updatePasswordHash(userId, passwordHash);
     return { message: 'Password updated' };
   }
 
@@ -300,37 +316,32 @@ export class AuthService {
     return await this.userService.updateHashedRefreshToken(userId, null);
   }
 
-  private async issueOtp(
+  private async issueLink(
     userId: string,
     email: string,
-    purpose: OtpPurpose,
-    options?: { skipOnCooldown?: boolean },
+    purpose: AuthTokenPurpose,
   ) {
-    const latest = await this.otpRepo.findLatest(userId, purpose);
-    if (
-      latest &&
-      Date.now() - new Date(latest.createdAt).getTime() < OTP_COOLDOWN_MS
-    ) {
-      if (options?.skipOnCooldown) {
-        return;
-      }
-      throw new ForbiddenException(
-        'Please wait before requesting another code',
-      );
-    }
-
-    const otp = randomInt(0, 1_000_000).toString().padStart(6, '0');
-    const codeHash = await argon2.hash(otp);
-    await this.otpRepo.consumeActive(userId, purpose);
-    await this.otpRepo.create({
+    const rawToken = randomBytes(32).toString('hex');
+    const tokenHash = hashToken(rawToken);
+    const ttl = purpose === 'email_verify' ? VERIFY_TTL_MS : RESET_TTL_MS;
+    await this.tokenRepo.invalidateActive(userId, purpose);
+    await this.tokenRepo.create({
       userId,
       purpose,
-      codeHash,
-      expiresAt: new Date(Date.now() + OTP_TTL_MS),
+      tokenHash,
+      expiresAt: new Date(Date.now() + ttl),
     });
 
+    const path =
+      purpose === 'email_verify' ? '/verify-email' : '/reset-password';
+    const url = `${this.mail.frontendUrl}${path}?token=${rawToken}`;
+
     try {
-      await this.mailSender.sendOtpEmail({ to: email, otp, purpose });
+      if (purpose === 'email_verify') {
+        await this.mailSender.sendVerificationEmail({ to: email, url });
+      } else {
+        await this.mailSender.sendPasswordResetEmail({ to: email, url });
+      }
     } catch (error) {
       if (error instanceof ServiceUnavailableException) {
         throw error;
@@ -339,30 +350,19 @@ export class AuthService {
     }
   }
 
-  private async consumeValidOtp(
-    userId: string,
-    purpose: OtpPurpose,
-    otp: string,
-    options: { invalidMessage: string },
-  ) {
-    const record = await this.otpRepo.findLatestActive(userId, purpose);
+  private async consumeValidToken(rawToken: string, purpose: AuthTokenPurpose) {
+    const record = await this.tokenRepo.findValidByHash(
+      hashToken(rawToken),
+      purpose,
+    );
     if (!record || new Date(record.expiresAt).getTime() < Date.now()) {
-      throw new UnauthorizedException(options.invalidMessage);
+      throw new BadRequestException(INVALID_LINK);
     }
-    if (record.attemptCount >= OTP_MAX_ATTEMPTS) {
-      await this.otpRepo.consume(record.id);
-      throw new UnauthorizedException(options.invalidMessage);
-    }
-
-    const matches = await argon2.verify(record.codeHash, otp);
-    if (!matches) {
-      const attempts = await this.otpRepo.incrementAttempts(record.id);
-      if (attempts >= OTP_MAX_ATTEMPTS) {
-        await this.otpRepo.consume(record.id);
-      }
-      throw new UnauthorizedException(options.invalidMessage);
-    }
-
-    await this.otpRepo.consume(record.id);
+    await this.tokenRepo.markUsed(record.id);
+    return record;
   }
+}
+
+function hashToken(token: string): string {
+  return createHash('sha256').update(token).digest('hex');
 }
