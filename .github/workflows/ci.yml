@@ -42,6 +42,11 @@ jobs:
       GEMINI_API_KEY: test_gemini_key
       GEMINI_MODEL: gemini-3.5-flash-lite
       GEMINI_EMBEDDING_MODEL: gemini-embedding-001
+      SMTP_HOST: smtp-relay.brevo.com
+      SMTP_PORT: '587'
+      SMTP_USER: test_smtp_user
+      SMTP_PASS: test_smtp_pass
+      MAIL_FROM: Elevate <noreply@example.com>
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

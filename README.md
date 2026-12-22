@@ -10,7 +10,7 @@ The service covers authentication, users, courses, roadmaps, lessons, planner, s
 - **Runtime:** Node.js 26.15.1
 - **Database:** PostgreSQL via `pg` (local Supabase or hosted Supabase)
 - **Migrations:** Knex
-- **Auth:** JWT access/refresh tokens, Google OAuth, GitHub OAuth
+- **Auth:** JWT access/refresh tokens, Google OAuth, GitHub OAuth, username/email password login
 - **Validation:** `class-validator` + `class-transformer` (global `ValidationPipe`)
 - **API Docs:** Swagger (`@nestjs/swagger`)
 
@@ -19,7 +19,7 @@ The service covers authentication, users, courses, roadmaps, lessons, planner, s
 ```text
 src/
   app/
-    auth/        # OAuth login, JWT/refresh auth, guards, strategies
+    auth/        # OAuth, password login, email-link verify/reset, JWT/refresh auth
     user/        # Profile endpoints
     course/      # Course CRUD/search
     roadmap/     # Roadmap CRUD + course-roadmap linking
@@ -101,7 +101,7 @@ By default, the server runs on `http://localhost:3000` (or `PORT` from env).
 
 ## Docker
 
-Local Supabase stays on the host. The API container talks to it through `host.docker.internal:54322`.
+Local Supabase stays on the host. The API container talks to it through `host.docker.internal:54322`. The container reads Brevo SMTP settings from `.env.local`. If `SMTP_USER`, `SMTP_PASS`, or `MAIL_FROM` is missing, development logs the verification or reset URL instead of sending mail.
 
 ```bash
 supabase start
@@ -139,6 +139,13 @@ GITHUB_CLIENT_SECRET=your_github_client_secret
 GEMINI_API_KEY=
 GEMINI_MODEL=gemini-3.5-flash-lite
 GEMINI_EMBEDDING_MODEL=gemini-embedding-001
+
+# Mail (Brevo SMTP)
+SMTP_HOST=smtp-relay.brevo.com
+SMTP_PORT=587
+SMTP_USER=your_brevo_smtp_login
+SMTP_PASS=your_brevo_smtp_key
+MAIL_FROM=Elevate <noreply@example.com>
 ```
 
 ### Notes
@@ -151,6 +158,12 @@ GEMINI_EMBEDDING_MODEL=gemini-embedding-001
 - Production `FRONTEND_URL` is the Vercel origin, for example `https://<vercel-app>`.
 - Production `OAUTH_CALLBACK_URL` must match the frontend Google redirect URI, for example `https://<vercel-app>/auth/google/callback`.
 - Google/GitHub login endpoints expect an OAuth `code` from the client.
+- Password signup, verification, and reset emails are sent from Nest through Brevo SMTP using `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, and `MAIL_FROM`.
+- Verification and reset mail use branded Nest HTML and plain-text templates.
+- `SMTP_USER` is the Brevo SMTP login. `SMTP_PASS` is a Brevo SMTP key, not an API key or account password.
+- `MAIL_FROM` must be a sender address already verified in Brevo.
+- Nest connects to `smtp-relay.brevo.com` on port `587` with STARTTLS.
+- Verification links expire in 24 hours. Reset links expire in 1 hour.
 - Enable the `vector` extension on hosted Supabase before the Phase 6 migration if `CREATE EXTENSION vector` is blocked.
 
 ## Scripts
@@ -193,6 +206,13 @@ npm run migrate:rollback
 
 - `POST /api/auth/google/login` — Google OAuth code login (public)
 - `POST /api/auth/github/login` — GitHub OAuth code login (public)
+- `POST /api/auth/signup` — name/email/username/password signup; emails a verification link and does not issue tokens
+- `POST /api/auth/verify-email` — verify the signup link token and issue tokens
+- `POST /api/auth/resend-verification` — resend a verification link
+- `POST /api/auth/login` — username or email plus password login
+- `POST /api/auth/forgot-password` — request a password reset link
+- `POST /api/auth/reset-password` — set a new password with the reset token
+- `POST /api/auth/password` — set or change the current user password
 - `POST /api/auth/refresh` — Refresh access/refresh tokens (public + refresh token guard)
 - `POST /api/auth/signout` — Sign out current user (protected)
 - `/api/user` — Profile and patch for the current user
@@ -220,7 +240,9 @@ Users can create courses without videos. Lessons are `link`, `pdf`, `repo`, `not
 
 - Protected endpoints require an `Authorization: Bearer <access_token>` header.
 - Refresh flow uses a bearer refresh token and validates it against a hashed refresh token stored for the user.
-- OAuth login endpoints create a user record on first login (based on email/profile data).
+- OAuth login endpoints create a user record on first login (based on email/profile data). OAuth emails are treated as verified.
+- Password accounts sign up with name, username, email, and password, then verify the email with a link before login.
+- Forgot password sends a reset link only for verified accounts that already have a password. OAuth-only accounts can set a password while signed in.
 
 ## CI/CD
 
@@ -228,14 +250,16 @@ GitHub Actions:
 
 - Pull requests and `develop`/`main` pushes run lint, unit tests, e2e tests, build, and a Docker image build.
 - CI starts Postgres for e2e and never uses the production database.
-- Pushes to `main` run hosted migrations, trigger the Render deploy hook, and retry the production health check.
+- CI uses dummy `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, and `MAIL_FROM` values. Tests mock mail delivery and do not open a Brevo connection.
+- Pushes to `main` run hosted migrations, trigger the Render deploy hook, and retry the production health check. Live Brevo credentials stay on the Render service, not in GitHub Actions.
 
 Render API service:
 
 - Docker web service for this repo
 - Health check path `/api/health`
 - Leave Render auto-deploy off so GitHub Actions can migrate first, then call the deploy hook
-- Set runtime env on the service: `NODE_ENV`, `FRONTEND_URL`, `DATABASE_URL`, `DATABASE_SSL=true`, JWT, OAuth, and Gemini vars
+- Set runtime env on the service: `NODE_ENV`, `FRONTEND_URL`, `DATABASE_URL`, `DATABASE_SSL=true`, JWT, OAuth, Gemini, `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, and `MAIL_FROM`
+- Production returns `503 Mail delivery is not configured` if `SMTP_USER`, `SMTP_PASS`, or `MAIL_FROM` is missing
 
 Required GitHub secrets for production:
 

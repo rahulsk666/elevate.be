@@ -45,6 +45,7 @@ lerna-debug.log*
 .env.production
 .env.production.local
 .env.local
+supabase/functions/.env
 
 # temp directory
 .temp

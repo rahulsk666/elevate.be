@@ -34,7 +34,7 @@ Frontend lives in `/Users/rahul/Documents/Code/React/elevate.fe`. This repo is t
 | --- | --- |
 | `.env.example` | Committed dummy template |
 | `.env.local` | Local development. Nest loads this in development |
-| `.env.test` | Tests only. Must point at local Postgres |
+| `.env.test` | Tests only. Must point at local Postgres. Use dummy SMTP values |
 | `.env` | Production values on this machine. Gitignored. Do not use for tests |
 
 Local DB: `postgresql://postgres:postgres@127.0.0.1:54322/postgres`.
@@ -47,6 +47,8 @@ Local Google login:
 - `FRONTEND_URL=http://localhost:5173`
 
 Production hosts are being set up: API on Render, frontend on Vercel, Postgres on hosted Supabase. Live URLs stay placeholders until those hosts exist.
+
+Docker Compose loads SMTP from `.env.local`. The image must not bake in `SMTP_PASS`. CI uses dummy SMTP values. Render needs `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, and a verified `MAIL_FROM` at runtime.
 
 ## Phase status
 
@@ -64,6 +66,7 @@ Production hosts are being set up: API on Render, frontend on Vercel, Postgres o
 | 9 Public catalog and enrollment | Done | Catalog, enroll/unenroll, enrolled read/progress |
 | 10 Dashboard analytics | Done | Dashboard aggregates and quiz suggestions |
 | 11 Resume skill gap | Done | PDF resume parse, learner skill write, job-target list/get |
+| Password login | Done | Username/email/password, email-link verify/reset, Brevo SMTP mail |
 
 ## Current API surface
 
@@ -79,9 +82,10 @@ Production hosts are being set up: API on Render, frontend on Vercel, Postgres o
 - `POST /api/career/resume` multipart PDF parse; mapped skills written to `learner_skills`
 - Owner-scoped search, hybrid search, and cited tutor
 - Swagger at `/swagger` outside production, with JWT bearer auth
+- `POST /api/auth/signup`, `POST /api/auth/verify-email`, `POST /api/auth/resend-verification`, `POST /api/auth/login`
+- `POST /api/auth/forgot-password`, `POST /api/auth/reset-password`, and `POST /api/auth/password`
+- Verification and reset mail is sent from Nest through Brevo SMTP
 
 ## Next action
 
-Backend product phases 7-11 are implemented in the working tree. Host configuration and release stay blocked until Render, Vercel, GitHub secrets, and live URLs are available.
-
-Frontend work in `elevate.fe` remains out of scope until asked.
+Password login APIs use name/email/username/password signup, email-link verification, forgot-password reset, and Brevo SMTP. Docker, CI, and Render now share that SMTP config. Live mail still needs `SMTP_USER`, `SMTP_PASS`, and a verified `MAIL_FROM` on Render. Host configuration and release stay blocked until Render, Vercel, GitHub secrets, and live URLs are available.
