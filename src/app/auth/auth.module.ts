@@ -13,13 +13,20 @@ import refreshJwtConfig from '../../config/refresh-jwt.config';
 import { RefreshJwtStrategy } from './strategies/refresh-jwt.strategy';
 import { HttpModule } from '@nestjs/axios';
 import githubOauthConfig from 'src/config/github-oauth.config';
+import mailConfig from 'src/config/mail.config';
+import { DatabaseModule } from 'src/database/database.module';
+import { EmailOtpRepository } from './otp/email-otp.repository';
+import { MAIL_SENDER } from './mail/mail-sender';
+import { EdgeMailSender } from './mail/edge-mail.sender';
 
 @Module({
   imports: [
     HttpModule,
     UserModule,
+    DatabaseModule,
     ConfigModule.forFeature(googleOauthConfig),
     ConfigModule.forFeature(githubOauthConfig),
+    ConfigModule.forFeature(mailConfig),
     JwtModule.registerAsync(jwtConfig.asProvider()),
     ConfigModule.forFeature(jwtConfig),
     ConfigModule.forFeature(refreshJwtConfig),
@@ -27,6 +34,12 @@ import githubOauthConfig from 'src/config/github-oauth.config';
   controllers: [AuthController],
   providers: [
     AuthService,
+    EmailOtpRepository,
+    EdgeMailSender,
+    {
+      provide: MAIL_SENDER,
+      useExisting: EdgeMailSender,
+    },
     JwtStrategy,
     {
       provide: APP_GUARD,

@@ -64,6 +64,7 @@ Production hosts are being set up: API on Render, frontend on Vercel, Postgres o
 | 9 Public catalog and enrollment | Done | Catalog, enroll/unenroll, enrolled read/progress |
 | 10 Dashboard analytics | Done | Dashboard aggregates and quiz suggestions |
 | 11 Resume skill gap | Done | PDF resume parse, learner skill write, job-target list/get |
+| Password login | Done | Username/email/password, OTP verify/reset, Edge Function SMTP mail |
 
 ## Current API surface
 
@@ -79,9 +80,12 @@ Production hosts are being set up: API on Render, frontend on Vercel, Postgres o
 - `POST /api/career/resume` multipart PDF parse; mapped skills written to `learner_skills`
 - Owner-scoped search, hybrid search, and cited tutor
 - Swagger at `/swagger` outside production, with JWT bearer auth
+- `POST /api/auth/register`, `POST /api/auth/verify-email`, `POST /api/auth/resend-otp`, `POST /api/auth/login`
+- `POST /api/auth/forgot-password` and `POST /api/auth/reset-password`
+- OTP mail is sent by the `send-otp-email` Edge Function over Google SMTP
 
 ## Next action
 
-Backend product phases 7-11 are implemented in the working tree. Host configuration and release stay blocked until Render, Vercel, GitHub secrets, and live URLs are available.
+Password login APIs are implemented: username/email/password register and login, email OTP verification, forgot-password reset, and OTP mail through a Supabase Edge Function with Google SMTP. Live Gmail delivery still needs function secrets. Host configuration and release stay blocked until Render, Vercel, GitHub secrets, and live URLs are available.
 
 Frontend work in `elevate.fe` remains out of scope until asked.

@@ -1,5 +1,19 @@
 import { UpdateUserDto } from '../dto/update-user.dto';
 
+const USER_RETURNING = `
+    RETURNING id,
+      name,
+      email,
+      username,
+      avatar_url,
+      bio,
+      email_verified_at AS "emailVerifiedAt",
+      (email_verified_at IS NOT NULL) AS "emailVerified",
+      (password_hash IS NOT NULL) AS "hasPassword",
+      created_at AS "createdAt",
+      updated_at AS "updatedAt"
+`;
+
 export function updateUserQuery(
   id: string,
   user: UpdateUserDto,
@@ -19,6 +33,11 @@ export function updateUserQuery(
   if (user.email !== undefined) {
     columns.push(`email = $${idx++}`);
     values.push(user.email);
+  }
+
+  if (user.username !== undefined) {
+    columns.push(`username = $${idx++}`);
+    values.push(user.username);
   }
 
   if (user.avatarUrl !== undefined) {
@@ -44,14 +63,44 @@ export function updateUserQuery(
   UPDATE users
     SET ${columns.join(', ')}
     WHERE id = $${idx}
-    RETURNING id,
-      name,
-      email,
-      avatar_url,
-      bio,
-      created_at AS "createdAt",
-      updated_at AS "updatedAt"
+    ${USER_RETURNING}
 `;
 
   return { query, values };
+}
+
+export function markEmailVerifiedQuery(id: string): {
+  query: string;
+  values: unknown[];
+} {
+  return {
+    query: `
+      UPDATE users
+      SET email_verified_at = NOW(),
+          updated_at = NOW()
+      WHERE id = $1
+      ${USER_RETURNING}
+    `,
+    values: [id],
+  };
+}
+
+export function updatePasswordHashQuery(
+  id: string,
+  passwordHash: string,
+): {
+  query: string;
+  values: unknown[];
+} {
+  return {
+    query: `
+      UPDATE users
+      SET password_hash = $1,
+          refresh_token = NULL,
+          updated_at = NOW()
+      WHERE id = $2
+      ${USER_RETURNING}
+    `,
+    values: [passwordHash, id],
+  };
 }

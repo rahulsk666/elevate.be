@@ -4,6 +4,12 @@ import { AuthService } from './auth.service';
 import { Public } from 'src/common/decorators/public.decorator';
 import { RefreshJwtAuthGuard } from './guards/refresh-jwt-auth/refresh-jwt-auth.guard';
 import { User } from 'src/common/decorators/user.decorator';
+import { RegisterDto } from './dto/register.dto';
+import { PasswordLoginDto } from './dto/password-login.dto';
+import { VerifyEmailDto } from './dto/verify-email.dto';
+import { ResendOtpDto } from './dto/resend-otp.dto';
+import { ForgotPasswordDto } from './dto/forgot-password.dto';
+import { ResetPasswordDto } from './dto/reset-password.dto';
 
 @ApiTags('auth')
 @Controller('auth')
@@ -24,6 +30,67 @@ export class AuthController {
   @ApiBody({ schema: { properties: { code: { type: 'string' } } } })
   handleGithubLogin(@Body('code') code: string) {
     return this.authService.githubLogin(code);
+  }
+
+  @Public()
+  @Post('register')
+  @ApiOperation({
+    summary: 'Register with username, email, and password',
+    description:
+      'Creates an unverified account and emails a 6-digit verification code. Tokens are issued only after the email is verified.',
+  })
+  register(@Body() dto: RegisterDto) {
+    return this.authService.register(dto);
+  }
+
+  @Public()
+  @Post('verify-email')
+  @HttpCode(200)
+  @ApiOperation({
+    summary: 'Verify a password account email with an OTP',
+  })
+  verifyEmail(@Body() dto: VerifyEmailDto) {
+    return this.authService.verifyEmail(dto);
+  }
+
+  @Public()
+  @Post('resend-otp')
+  @HttpCode(200)
+  @ApiOperation({
+    summary: 'Resend an email verification OTP',
+  })
+  resendOtp(@Body() dto: ResendOtpDto) {
+    return this.authService.resendOtp(dto);
+  }
+
+  @Public()
+  @Post('login')
+  @HttpCode(200)
+  @ApiOperation({
+    summary: 'Log in with username or email and password',
+  })
+  loginWithPassword(@Body() dto: PasswordLoginDto) {
+    return this.authService.loginWithPassword(dto);
+  }
+
+  @Public()
+  @Post('forgot-password')
+  @HttpCode(200)
+  @ApiOperation({
+    summary: 'Request a password reset OTP',
+  })
+  forgotPassword(@Body() dto: ForgotPasswordDto) {
+    return this.authService.forgotPassword(dto);
+  }
+
+  @Public()
+  @Post('reset-password')
+  @HttpCode(200)
+  @ApiOperation({
+    summary: 'Reset a password with an OTP',
+  })
+  resetPassword(@Body() dto: ResetPasswordDto) {
+    return this.authService.resetPassword(dto);
   }
 
   @Public()

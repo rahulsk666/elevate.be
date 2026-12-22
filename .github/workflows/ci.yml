@@ -42,6 +42,8 @@ jobs:
       GEMINI_API_KEY: test_gemini_key
       GEMINI_MODEL: gemini-3.5-flash-lite
       GEMINI_EMBEDDING_MODEL: gemini-embedding-001
+      MAIL_FUNCTION_URL: http://127.0.0.1:54321/functions/v1/send-otp-email
+      MAIL_FUNCTION_SECRET: test_mail_function_secret
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

@@ -23,6 +23,7 @@ import geminiConfig from './config/gemini.config';
 import googleOauthConfig from './config/google-oauth.config';
 import refreshJwtConfig from './config/refresh-jwt.config';
 import githubOauthConfig from './config/github-oauth.config';
+import mailConfig from './config/mail.config';
 import { envValidationSchema } from './config/env.validation';
 import { getEnvFilePaths, loadEnv } from './config/load-env';
 
@@ -35,6 +36,7 @@ loadEnv();
         databaseConfig,
         googleOauthConfig,
         githubOauthConfig,
+        mailConfig,
         jwtConfig,
         refreshJwtConfig,
         geminiConfig,

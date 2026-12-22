@@ -120,3 +120,75 @@ describe('Phase 6 schema (e2e)', () => {
     await expect(tableExists('document_chunks')).resolves.toBe(true);
   });
 });
+
+describe('Password auth schema (e2e)', () => {
+  let db: Knex;
+
+  beforeAll(() => {
+    db = knex(knexConfig.test);
+  });
+
+  afterAll(async () => {
+    await db.migrate.latest();
+    await db.destroy();
+  });
+
+  async function tableExists(tableName: string): Promise<boolean> {
+    const result = await db.raw<{ rows: Array<{ exists: boolean }> }>(
+      `
+        SELECT EXISTS (
+          SELECT 1
+          FROM information_schema.tables
+          WHERE table_schema = 'public' AND table_name = ?
+        ) AS exists
+      `,
+      [tableName],
+    );
+    return Boolean(result.rows[0]?.exists);
+  }
+
+  async function columnExists(
+    tableName: string,
+    columnName: string,
+  ): Promise<boolean> {
+    const result = await db.raw<{ rows: Array<{ exists: boolean }> }>(
+      `
+        SELECT EXISTS (
+          SELECT 1
+          FROM information_schema.columns
+          WHERE table_schema = 'public'
+            AND table_name = ?
+            AND column_name = ?
+        ) AS exists
+      `,
+      [tableName, columnName],
+    );
+    return Boolean(result.rows[0]?.exists);
+  }
+
+  it('adds password login columns and the email OTP table', async () => {
+    await db.migrate.latest();
+
+    await expect(columnExists('users', 'username')).resolves.toBe(true);
+    await expect(columnExists('users', 'password_hash')).resolves.toBe(true);
+    await expect(columnExists('users', 'email_verified_at')).resolves.toBe(
+      true,
+    );
+    await expect(tableExists('email_otps')).resolves.toBe(true);
+  });
+
+  it('rolls password auth schema back without dropping users', async () => {
+    await db.migrate.latest();
+
+    while (await tableExists('email_otps')) {
+      await db.migrate.down();
+    }
+
+    await expect(tableExists('email_otps')).resolves.toBe(false);
+    await expect(columnExists('users', 'username')).resolves.toBe(false);
+    await expect(tableExists('users')).resolves.toBe(true);
+
+    await db.migrate.latest();
+    await expect(tableExists('email_otps')).resolves.toBe(true);
+  });
+});

@@ -1,8 +1,13 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import {
+  ConflictException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { CreateUserDto } from './dto/create-user.dto';
 import { UpdateUserDto } from './dto/update-user.dto';
 import { UserPgRepository } from './repository/user.repository';
 import { User } from './entities/user.entity';
+import { CreatePasswordUserInput, PasswordUser } from 'src/types/user.types';
 
 @Injectable()
 export class UserService {
@@ -11,6 +16,18 @@ export class UserService {
   async create(createUserDto: CreateUserDto): Promise<User> {
     const user = await this.userRepo.create(createUserDto);
     return user;
+  }
+
+  async createPasswordUser(input: CreatePasswordUserInput): Promise<User> {
+    const existingEmail = await this.userRepo.findByEmail(input.email);
+    if (existingEmail) {
+      throw new ConflictException('Email already registered');
+    }
+    const existingUsername = await this.userRepo.findByUsername(input.username);
+    if (existingUsername) {
+      throw new ConflictException('Username already taken');
+    }
+    return this.userRepo.createPasswordUser(input);
   }
 
   async findAll(): Promise<User[]> {
@@ -29,9 +46,41 @@ export class UserService {
     return user;
   }
 
+  async findByUsername(username: string): Promise<User | null> {
+    return this.userRepo.findByUsername(username);
+  }
+
+  async findPasswordUserByIdentifier(
+    identifier: string,
+  ): Promise<PasswordUser | null> {
+    if (identifier.includes('@')) {
+      return this.userRepo.findPasswordUserByEmail(identifier);
+    }
+    return this.userRepo.findPasswordUserByUsername(identifier);
+  }
+
+  async findPasswordUserByEmail(email: string): Promise<PasswordUser | null> {
+    return this.userRepo.findPasswordUserByEmail(email);
+  }
+
   async updateUser(id: string, updateUserDto: UpdateUserDto): Promise<User> {
-    const user = await this.userRepo.update(id, updateUserDto);
+    const dto = { ...updateUserDto };
+    if (dto.username) {
+      dto.username = dto.username.trim().toLowerCase();
+    }
+    if (dto.email) {
+      dto.email = dto.email.trim().toLowerCase();
+    }
+    const user = await this.userRepo.update(id, dto);
     return user;
+  }
+
+  async markEmailVerified(id: string): Promise<User> {
+    return this.userRepo.markEmailVerified(id);
+  }
+
+  async updatePasswordHash(id: string, passwordHash: string): Promise<User> {
+    return this.userRepo.updatePasswordHash(id, passwordHash);
   }
 
   async updateHashedRefreshToken(
