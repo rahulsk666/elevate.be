@@ -101,7 +101,7 @@ By default, the server runs on `http://localhost:3000` (or `PORT` from env).
 
 ## Docker
 
-Local Supabase stays on the host. The API container talks to it through `host.docker.internal:54322`.
+Local Supabase stays on the host. The API container talks to it through `host.docker.internal:54322`. The container reads Brevo SMTP settings from `.env.local`. If `SMTP_USER`, `SMTP_PASS`, or `MAIL_FROM` is missing, development logs the verification or reset URL instead of sending mail.
 
 ```bash
 supabase start
@@ -249,14 +249,16 @@ GitHub Actions:
 
 - Pull requests and `develop`/`main` pushes run lint, unit tests, e2e tests, build, and a Docker image build.
 - CI starts Postgres for e2e and never uses the production database.
-- Pushes to `main` run hosted migrations, trigger the Render deploy hook, and retry the production health check.
+- CI uses dummy `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, and `MAIL_FROM` values. Tests mock mail delivery and do not open a Brevo connection.
+- Pushes to `main` run hosted migrations, trigger the Render deploy hook, and retry the production health check. Live Brevo credentials stay on the Render service, not in GitHub Actions.
 
 Render API service:
 
 - Docker web service for this repo
 - Health check path `/api/health`
 - Leave Render auto-deploy off so GitHub Actions can migrate first, then call the deploy hook
-- Set runtime env on the service: `NODE_ENV`, `FRONTEND_URL`, `DATABASE_URL`, `DATABASE_SSL=true`, JWT, OAuth, and Gemini vars
+- Set runtime env on the service: `NODE_ENV`, `FRONTEND_URL`, `DATABASE_URL`, `DATABASE_SSL=true`, JWT, OAuth, Gemini, `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, and `MAIL_FROM`
+- Production returns `503 Mail delivery is not configured` if `SMTP_USER`, `SMTP_PASS`, or `MAIL_FROM` is missing
 
 Required GitHub secrets for production:
 

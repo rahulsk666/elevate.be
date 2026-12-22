@@ -34,7 +34,7 @@ Frontend lives in `/Users/rahul/Documents/Code/React/elevate.fe`. This repo is t
 | --- | --- |
 | `.env.example` | Committed dummy template |
 | `.env.local` | Local development. Nest loads this in development |
-| `.env.test` | Tests only. Must point at local Postgres |
+| `.env.test` | Tests only. Must point at local Postgres. Use dummy SMTP values |
 | `.env` | Production values on this machine. Gitignored. Do not use for tests |
 
 Local DB: `postgresql://postgres:postgres@127.0.0.1:54322/postgres`.
@@ -47,6 +47,8 @@ Local Google login:
 - `FRONTEND_URL=http://localhost:5173`
 
 Production hosts are being set up: API on Render, frontend on Vercel, Postgres on hosted Supabase. Live URLs stay placeholders until those hosts exist.
+
+Docker Compose loads SMTP from `.env.local`. The image must not bake in `SMTP_PASS`. CI uses dummy SMTP values. Render needs `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, and a verified `MAIL_FROM` at runtime.
 
 ## Phase status
 
@@ -86,4 +88,4 @@ Production hosts are being set up: API on Render, frontend on Vercel, Postgres o
 
 ## Next action
 
-Password login APIs use name/email/username/password signup, email-link verification, forgot-password reset, and Brevo SMTP. Live mail still needs `SMTP_USER`, `SMTP_PASS`, and a verified `MAIL_FROM`. Host configuration and release stay blocked until Render, Vercel, GitHub secrets, and live URLs are available.
+Password login APIs use name/email/username/password signup, email-link verification, forgot-password reset, and Brevo SMTP. Docker, CI, and Render now share that SMTP config. Live mail still needs `SMTP_USER`, `SMTP_PASS`, and a verified `MAIL_FROM` on Render. Host configuration and release stay blocked until Render, Vercel, GitHub secrets, and live URLs are available.
