@@ -159,6 +159,7 @@ MAIL_FROM=Elevate <noreply@example.com>
 - Production `OAUTH_CALLBACK_URL` must match the frontend Google redirect URI, for example `https://<vercel-app>/auth/google/callback`.
 - Google/GitHub login endpoints expect an OAuth `code` from the client.
 - Password signup, verification, and reset emails are sent from Nest through Brevo SMTP using `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, and `MAIL_FROM`.
+- Verification and reset mail use branded Nest HTML and plain-text templates.
 - `SMTP_USER` is the Brevo SMTP login. `SMTP_PASS` is a Brevo SMTP key, not an API key or account password.
 - `MAIL_FROM` must be a sender address already verified in Brevo.
 - Nest connects to `smtp-relay.brevo.com` on port `587` with STARTTLS.

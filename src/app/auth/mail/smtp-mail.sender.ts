@@ -8,6 +8,10 @@ import type { ConfigType } from '@nestjs/config';
 import nodemailer from 'nodemailer';
 import mailConfig from 'src/config/mail.config';
 import { MailSender, SendLinkEmailInput } from './mail-sender';
+import {
+  renderConfirmEmail,
+  renderResetPasswordEmail,
+} from './templates/auth-email.templates';
 
 @Injectable()
 export class SmtpMailSender implements MailSender {
@@ -21,21 +25,19 @@ export class SmtpMailSender implements MailSender {
   sendVerificationEmail(input: SendLinkEmailInput): Promise<void> {
     return this.send({
       ...input,
-      subject: 'Verify your Elevate email',
-      html: `<p>Confirm your email to finish creating your Elevate account.</p><p><a href="${input.url}">Verify email</a></p>`,
+      ...renderConfirmEmail(input.url),
     });
   }
 
   sendPasswordResetEmail(input: SendLinkEmailInput): Promise<void> {
     return this.send({
       ...input,
-      subject: 'Reset your Elevate password',
-      html: `<p>Use this link to choose a new Elevate password.</p><p><a href="${input.url}">Reset password</a></p>`,
+      ...renderResetPasswordEmail(input.url),
     });
   }
 
   private async send(
-    input: SendLinkEmailInput & { subject: string; html: string },
+    input: SendLinkEmailInput & { subject: string; html: string; text: string },
   ) {
     if (!this.config.user || !this.config.pass || !this.config.from) {
       if (process.env.NODE_ENV === 'production') {
@@ -64,6 +66,7 @@ export class SmtpMailSender implements MailSender {
         to: input.to,
         subject: input.subject,
         html: input.html,
+        text: input.text,
       });
     } catch {
       this.logger.error('SMTP email request failed');
